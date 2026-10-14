@@ -96,17 +96,44 @@ Deze figuren zijn nog statisch en hebben alleen een voorkant, zonder animaties.
   - Het schip heeft een drakenkop, rode en gele schilden langs de reling, roeibanken, een rood-wit gestreept zeil en een viking aan het roer.
 - `eiland.png` (72×52), `rots.png` (18×14) en `ton.png` (10×10).
 - In 2.5D wordt de grondrichting verticaal samengedrukt met **0,6** (`YS`). Dat geldt zowel voor het tekenen van het schip als voor de bewegingsrichting.
-- De assets worden gegenereerd door `tools/zee.py`, dat de helper `tools/pixel.py` gebruikt.
+- `roeiboot_spritesheet.png` en `vijand_spritesheet.png` hebben elk 16 richtingen in 1 rij. Elk frame is **60×60 px**, met het midden van de romp op `(30, 40)`.
+- De assets worden gegenereerd door `tools/zee.py` (drakar, eiland, rots en ton) en `tools/zee_extra.py` (roeiboot en vijand), allebei met de helper `tools/pixel.py`.
+- `tools/boten.py` bevat zes scheepsontwerpen: drakar, knarr, snekkja, roeiboot, ravenschip en zeeslang. Gekozen is de **drakar**; de roeiboot dient als noodboot. De knarr en het ravenschip kunnen later als handels- of baasschip dienen.
 
 ## Testveld varen — `testveld/varen.html`
-- De bron is `testveld/varen.src.html`. Met `python3 tools/bouw_varen.py` worden de assets erin gebakken.
-- De wereld is 768×528 px en de camera volgt het schip. Rechtsonder staat een minikaart.
-- **Sturen** doe je met ←/→ of A/D. Ook bij weinig vaart kan de crew het schip langzaam draaien.
-- **Zeil** hijs je met ↑ en strijk je met ↓, in 3 standen. De snelheid is roeien plus zeil maal de windfactor: met de wind mee het snelst, tegen de wind in alleen roeien. De wind draait langzaam.
-- **Schade**: als je botst met een rots of eiland, gaat er schade van de romp af. Hoe hoger de snelheid, hoe meer schade. Het schip stuitert terug en je krijgt splinters en schermschudden te zien. Een beschadigde romp vaart langzamer, krijgt gaten en lekt.
-- **Repareren**: lig stil vlak bij een eiland en houd R of REPAREER ingedrukt. Dat kost 1 hout per +5 romp.
-- **Tonnen** drijven op zee. Vaar eroverheen voor 5 tot 15 goud. Ze komen na 8 s ergens anders terug.
-- Verder zijn er een kielzog, boegspray bij hoge snelheid, golfjes die met de wind meedrijven en schuim rond eilanden en rotsen.
+- Het testveld bestaat uit twee bronbestanden: de opmaak in `testveld/varen.src.html` en het spel in `testveld/varen.script.js`. Met `python3 tools/bouw_varen.py` worden ze samengevoegd en worden alle assets erin gebakken.
+- De wereld is 768×528 px en de camera volgt het schip. Rechtsonder staat een minikaart, waarop vijanden zwart zijn.
+
+### Varen
+- **Gekozen schip: de drakar.** Het ontwerp is te kiezen uit de zes in `tools/boten.py`.
+- **Sturen** doe je met ←/→ of A/D. Bij weinig vaart draait het schip langzamer.
+- **Zeil** hijs je met ↑ en strijk je met ↓, in 3 standen.
+- **Snelheid** = `(14 + zeil × 44 × windfactor) × (0,5 + 0,5 × romp/100)`.
+  - De crew roeit altijd mee (de basis van 14).
+  - Zeil: 0, 0,55 of 1.
+  - Windfactor: van 0,35 recht tegen de wind in tot 1 met de wind mee.
+  - Aron vond tegen de wind in varen eerst te langzaam, dus houd de ondergrens van de windfactor ruim.
+- **Schade**: als je botst met een rots of eiland, gaat er schade van de romp af. Hoe hoger de snelheid, hoe meer schade. Bij een treffer knippert het schip.
+- **Zinken**: bij romp 0 zinkt de drakar en vaar je verder in de **roeiboot**. Die vaart op een vaste snelheid van 18, kan niet vechten en wordt door vijanden genegeerd.
+- **Repareren** doe je stil liggend bij een eiland, door R of REPAREER ingedrukt te houden. Het kost 1 hout per +5.
+  - In de drakar herstel je zo de romp.
+  - In de roeiboot bouw je de drakar opnieuw op. Bij 40 krijg je hem terug.
+
+### Vechten
+- **Vijanden** zijn snekkja's met een donkere romp en een rood zeil. Er zijn er steeds 2, en een gezonken vijand komt na 15 s ergens anders terug.
+  - Ze patrouilleren, en binnen 130 px komen ze op je af. Ze cirkelen om je heen op zo'n 45 px.
+  - Binnen 95 px schieten ze 2 pijlen tegelijk, die elk 5 schade doen.
+  - Ze ontwijken land en rotsen.
+- **Speren gooien** doe je met Spatie/F of de knop GOOI. Je gooit 3 speren, die elk 6 schade doen, met 1 s cooldown.
+  - De speren richten zelf op de dichtstbijzijnde vijand binnen 95 px en houden rekening met hoe die beweegt.
+- **Rammen**: je boeg tegen een vijand doet `4 + snelheid × 0,7` schade. Zelf krijg je 25% daarvan.
+- **Vijand-HP** is 60. Er is geen levensbalk. Je ziet de schade aan het knipperen, rook vanaf HP 30 en zwarte rook vanaf HP 15.
+- **Buit**: een gezonken vijand laat 2 tonnen goud en 3 planken achter. Elke plank is +2 hout.
+- Linksonder staat een teller voor het aantal gezonken vijanden.
+
+### Overig
+- Tonnen met 5 tot 15 goud drijven op zee en komen na 8 s ergens anders terug.
+- Verder zijn er een kielzog voor speler en vijanden, boegspray bij hoge snelheid, golfjes die met de wind meedrijven en schuim rond eilanden en rotsen.
 
 ## Testveld lopen — `testveld/index.html`
 Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingebakken. Het veld is 256×176 px en wordt opgeschaald.

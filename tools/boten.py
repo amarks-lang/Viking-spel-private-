@@ -55,8 +55,8 @@ def knarr(a):    # 2. dik vrachtschip met lading
     q=sail(s,P,d,n,mx,my,10,17,12,6,((.1,.3),),7)
     return render(s,pal,outline='000000',shade=1,hl=True,flat=(8,))
 
-def snekkja(a):  # 3. slank oorlogsschip met veel riemen
-    s,P,d,n=frame(a); pal={1:'5a3414',2:'a06830',3:'7c4a1c',4:'0058f8',5:'fcfcfc',6:'0000bc',7:'fcfcfc',8:'503000',9:'e0b070'}
+def snekkja(a,pal=None):  # 3. slank oorlogsschip met veel riemen
+    s,P,d,n=frame(a); pal=pal or {1:'5a3414',2:'a06830',3:'7c4a1c',4:'0058f8',5:'fcfcfc',6:'0000bc',7:'fcfcfc',8:'503000',9:'e0b070'}
     for u in range(-15,17,4):                                   # riemen
         for sd in(1,-1): s.line(9,[P(u,4.4*sd),P(u-2,11*sd)],1)
     pts=hull(s,P,23,4.4,3)

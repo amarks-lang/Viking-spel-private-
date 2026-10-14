@@ -30,6 +30,9 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .side{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
 .repair{width:110px;height:72px;font-size:10px;background:#7c4a1c;border-color:#503000}
 .repair.on{background:#ac7c00}
+.acts{display:flex;gap:10px;align-items:center}
+.fire{width:84px;height:84px;border-radius:50%;background:var(--red);border-color:#881400;font-size:11px}
+.fire.on{background:#f83800}
 .opts{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
 .opts input{accent-color:var(--gold);width:18px;height:18px}
 .help{width:100%;max-width:768px;font-size:13px;color:var(--dim);line-height:1.6;margin:0}
@@ -37,7 +40,7 @@ kbd{font-family:var(--pix);font-size:9px;background:var(--panel);border:2px soli
 </style>
 
 <h1>VIKING ZEEVELD</h1>
-<div class="frame"><canvas id="game" width="256" height="176" aria-label="Zee met vikingschip, eilanden en rotsen"></canvas></div>
+<div class="frame"><canvas id="game" width="256" height="176" aria-label="Zee met vikingschip, vijanden, eilanden en rotsen"></canvas></div>
 <div class="controls">
   <div class="dpad" aria-label="Sturen en zeil">
     <button id="bu" data-k="up" data-tap="1" aria-label="Zeil hijsen">▲<small>ZEIL</small></button>
@@ -48,157 +51,9 @@ kbd{font-family:var(--pix);font-size:9px;background:var(--panel);border:2px soli
   <div class="side">
     <label class="opts"><input type="checkbox" id="hitbox"> Hitboxen</label>
     <label class="opts"><input type="checkbox" id="slow"> Slow-motion</label>
-    <button id="brep" class="repair" data-k="repair">REPA&shy;REER</button>
+    <div class="acts"><button id="bfire" class="fire" data-k="fire">GOOI</button><button id="brep" class="repair" data-k="repair">REPA&shy;REER</button></div>
   </div>
 </div>
-<p class="help">Sturen met <kbd>←</kbd><kbd>→</kbd> of <kbd>A</kbd><kbd>D</kbd>. Het zeil hijs je met <kbd>↑</kbd> en strijk je met <kbd>↓</kbd> (3 standen). Met de wind mee ga je het hardst, tegen de wind in roeit je crew langzaam vooruit. Vaar over tonnen voor goud. Bots je op rotsen of een eiland, dan loopt de romp schade op. Ligt je schip stil vlak bij een eiland, houd dan <kbd>R</kbd> of REPAREER ingedrukt om met hout te herstellen.</p>
+<p class="help">Sturen met <kbd>←</kbd><kbd>→</kbd> of <kbd>A</kbd><kbd>D</kbd>. Het zeil hijs je met <kbd>↑</kbd> en strijk je met <kbd>↓</kbd> (3 standen). Met de wind mee ga je het hardst, tegen de wind in roeit je crew langzaam vooruit. Vaar over tonnen voor goud. Vijandelijke schepen (rood zeil) vallen je aan: gooi speren met <kbd>SPATIE</kbd> of GOOI (ze richten zelf op de dichtstbijzijnde vijand), of ram ze met je boeg. Een gezonken vijand laat goud en planken achter. Zinkt je drakar, dan vaar je verder in de roeiboot en bouw je hem bij een eiland weer op. Bots je op rotsen of een eiland, dan loopt de romp schade op. Ligt je schip stil vlak bij een eiland, houd dan <kbd>R</kbd> of REPAREER ingedrukt om met hout te herstellen.</p>
 
-<script>
-const IMG={ship:'data:image/png;base64,__SHIP__',island:'data:image/png;base64,__ISLAND__',rock:'data:image/png;base64,__ROCK__',barrel:'data:image/png;base64,__BARREL__',trees:'data:image/png;base64,__TREES__',logs:'data:image/png;base64,__LOGS__'};
-const cv=document.getElementById('game'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
-const W=cv.width,H=cv.height,WW=768,WH=528,YS=0.6,N=16;
-const img={};let loaded=0;const nImg=Object.keys(IMG).length;
-for(const k in IMG){img[k]=new Image();img[k].onload=()=>{if(++loaded===nImg)requestAnimationFrame(loop)};img[k].src=IMG[k];}
-
-// --- wereld
-const islands=[{x:150,y:120,t:[[-14,-6,0],[10,-10,2],[2,4,1]]},{x:560,y:90,t:[[-8,-4,2],[12,0,2]]},{x:640,y:380,t:[[-12,-8,5],[8,-2,6]]},
- {x:260,y:420,t:[[0,-6,4]]},{x:420,y:250,t:[[-10,-6,3],[10,-4,0],[0,6,7]]}];
-const rocks=[[330,140],[345,150],[480,420],[700,200],[90,300],[520,330],[220,280],[610,250]].map(([x,y])=>({x,y}));
-const barrels=[];function spawnBarrel(){for(let i=0;i<50;i++){const x=30+Math.random()*(WW-60),y=30+Math.random()*(WH-60);
-  if(!solidAt(x,y,14)){barrels.push({x,y,ph:Math.random()*6});return;}}}
-const ship={x:330,y:320,a:-Math.PI/2,speed:0,sail:1,hull:100,hitCd:0};
-let wood=30,gold=0,t=0,windA=0.4,camX=0,camY=0,shake=0;
-const wake=[],parts=[],floats=[];let wakeT=0;
-function solidAt(x,y,pad=0){
- for(const s of islands){const dx=(x-s.x)/(34+pad),dy=(y-s.y)/(20+pad*YS);if(dx*dx+dy*dy<1)return 'land';}
- for(const r of rocks){if(Math.hypot(x-r.x,(y-r.y)/YS)<8+pad)return 'rots';}
- return null;}
-for(let i=0;i<7;i++)spawnBarrel();
-
-// --- invoer
-const keys={};const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',KeyR:'repair'};
-function press(k){if(k==='up')ship.sail=Math.min(2,ship.sail+1);if(k==='down')ship.sail=Math.max(0,ship.sail-1);}
-addEventListener('keydown',e=>{const k=map[e.code];if(!k)return;e.preventDefault();if(!keys[k]&&(k==='up'||k==='down'))press(k);keys[k]=true;});
-addEventListener('keyup',e=>{const k=map[e.code];if(k){keys[k]=false;e.preventDefault();}});
-document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k,tap=b.dataset.tap;
- const on=e=>{e.preventDefault();b.classList.add('on');if(tap)press(k);else keys[k]=true;},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('on')};
- b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
-const hb=document.getElementById('hitbox'),slow=document.getElementById('slow');
-
-// --- helpers
-const dirv=a=>{const x=Math.cos(a),y=Math.sin(a)*YS,l=Math.hypot(x,y);return[x/l,y/l];};
-const hullPts=()=>{const[dx,dy]=[Math.cos(ship.a)*15,Math.sin(ship.a)*15*YS];return[[ship.x+dx,ship.y+dy],[ship.x,ship.y],[ship.x-dx,ship.y-dy]];};
-const nearLand=()=>islands.some(s=>{const dx=(ship.x-s.x)/56,dy=(ship.y-s.y)/38;return dx*dx+dy*dy<1;});
-const knots=()=>Math.max(0,Math.round(ship.speed/3.5));
-
-function update(dt){
- t+=dt;windA=0.4+Math.sin(t/25)*0.9;
- const s=ship;
- // sturen: ook bij weinig vaart kan de crew het schip draaien
- const turn=1.5*(0.35+0.65*Math.min(1,Math.abs(s.speed)/20));
- if(keys.left)s.a-=turn*dt; if(keys.right)s.a+=turn*dt;
- // snelheid: roeiende crew + zeil, afhankelijk van de wind
- const eff=0.12+0.88*(0.5+0.5*Math.cos(s.a-windA));
- let target=9+[0,0.55,1][s.sail]*44*eff;
- target*=0.45+0.55*s.hull/100;
- const repairing=keys.repair&&nearLand()&&Math.abs(s.speed)<4&&s.hull<100&&wood>0;
- if(repairing)target=0;
- s.speed+=(target-s.speed)*dt*(target<s.speed?0.9:0.5);
- const[vx,vy]=dirv(s.a);const ox=s.x,oy=s.y;
- s.x+=vx*s.speed*dt;s.y+=vy*s.speed*dt;
- s.x=Math.max(20,Math.min(WW-20,s.x));s.y=Math.max(24,Math.min(WH-10,s.y));
- // botsen
- if(s.hitCd>0)s.hitCd-=dt;
- const hit=hullPts().map(([x,y])=>solidAt(x,y)).find(Boolean);
- if(hit){s.x=ox;s.y=oy;
-  if(s.hitCd<=0){const dmg=Math.round((hit==='rots'?10:5)+Math.abs(s.speed)*0.35);s.hull=Math.max(0,s.hull-dmg);s.hitCd=0.6;shake=0.3;
-   floats.push({x:s.x,y:s.y-26,txt:'-'+dmg,c:'#f83800',t:1});
-   const[bx,by]=hullPts()[0];
-   for(let i=0;i<12;i++)parts.push({x:bx,y:by,vx:(Math.random()*2-1)*50,vy:-20-Math.random()*50,life:0.6,c:i%3?'#c88848':'#fcfcfc',g:160});}
-  s.speed=-s.speed*0.3;}
- // repareren aan land
- if(repairing){s.repT=(s.repT||0)+dt;if(s.repT>0.4){s.repT=0;s.hull=Math.min(100,s.hull+5);wood--;floats.push({x:s.x,y:s.y-26,txt:'+5',c:'#b8f818',t:0.8});}}
- // tonnen oppikken
- for(let i=barrels.length-1;i>=0;i--){const b=barrels[i];b.ph+=dt*2;
-  if(hullPts().some(([x,y])=>Math.hypot(x-b.x,(y-b.y)/YS)<9)){const g=5+Math.floor(Math.random()*11);gold+=g;
-   floats.push({x:b.x,y:b.y-10,txt:'+'+g,c:'#f8b800',t:1});barrels.splice(i,1);setTimeout(spawnBarrel,8000);
-   for(let j=0;j<8;j++)parts.push({x:b.x,y:b.y,vx:(Math.random()*2-1)*30,vy:-30-Math.random()*30,life:0.5,c:'#a4e4fc',g:160});}}
- // kielzog en boegspray
- wakeT-=dt;if(Math.abs(s.speed)>3&&wakeT<=0){wakeT=0.05;const[sx,sy]=hullPts()[2];const px=-vy,py=vx;
-  for(const side of[-1,1])wake.push({x:sx+px*side*2,y:sy+py*side*2,vx:px*side*(4+s.speed*0.12),vy:py*side*(4+s.speed*0.12),life:1.8});}
- if(s.speed>26&&Math.random()<dt*25){const[bx,by]=hullPts()[0];parts.push({x:bx+(Math.random()*4-2),y:by,vx:(Math.random()*2-1)*20,vy:-25-Math.random()*20,life:0.4,c:'#fcfcfc',g:120});}
- if(s.hull<40&&Math.random()<dt*3)parts.push({x:s.x+(Math.random()*10-5),y:s.y+2,vx:0,vy:-6,life:0.8,c:'#a4e4fc',g:0});
- for(let i=wake.length-1;i>=0;i--){const w=wake[i];w.x+=w.vx*dt;w.y+=w.vy*dt;w.vx*=0.97;w.vy*=0.97;w.life-=dt;if(w.life<=0)wake.splice(i,1);}
- for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.vy+=q.g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(q.life<=0)parts.splice(i,1);}
- for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;floats[i].y-=12*dt;if(floats[i].t<=0)floats.splice(i,1);}
- if(shake>0)shake-=dt;
- camX=Math.round(Math.max(0,Math.min(WW-W,s.x-W/2)));camY=Math.round(Math.max(0,Math.min(WH-H,s.y-H/2-8)));
-}
-
-// --- zee: golfstreepjes die met de wind meedrijven, schuim rond eilanden en rotsen
-const seaImg=ctx.createImageData(W,H);
-const hash=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return(h^(h>>>16))>>>0;};
-function drawSea(){const d=seaImg.data,wx0=camX,wy0=camY;const ox=t*Math.cos(windA)*10,oy=t*Math.sin(windA)*6;const fl=Math.floor(t*3);
- for(let sy=0;sy<H;sy++){const wy=wy0+sy;for(let sx=0;sx<W;sx++){const wx=wx0+sx,i=(sy*W+sx)*4;
-  let c0=0,c1=88,c2=248;
-  const gx=Math.floor(wx-ox),gy=Math.floor(wy-oy),cx=Math.floor(gx/16),cy=Math.floor(gy/10),lx=((gx%16)+16)%16,ly=((gy%10)+10)%10,h=hash(cx,cy);
-  const dxp=h%11,dyp=(h>>4)%8;
-  if(ly===dyp&&lx>=dxp&&lx<dxp+3){c0=60;c1=188;c2=252;if(((h>>8)+fl)%5===0&&lx===dxp+1){c0=164;c1=228;c2=252;}}
-  else if(ly===dyp+1&&lx>=dxp-1&&lx<dxp+4){c0=0;c1=0;c2=188;}
-  for(const s of islands){const ex=(wx-s.x)/34,ey=(wy-s.y)/20,e=ex*ex+ey*ey;if(e>=1&&e<1.28){const f=(Math.floor(e*20)+fl)%3;if(f===0){c0=252;c1=252;c2=252;}else{c0=164;c1=228;c2=252;}}}
-  for(const r of rocks){const e=Math.hypot(wx-r.x,(wy-r.y)/YS);if(e>=7&&e<9.5&&(Math.floor(e*3)+fl)%2===0){c0=164;c1=228;c2=252;}}
-  d[i]=c0;d[i+1]=c1;d[i+2]=c2;d[i+3]=255;}}
- ctx.putImageData(seaImg,0,0);}
-
-function drawShip(){const s=ship;let idx=Math.round(s.a/(2*Math.PI/N));idx=((idx%N)+N)%N;
- const bob=Math.sin(t*2.2)>0.6?1:0;const x=Math.round(s.x-24),y=Math.round(s.y-32)+bob;
- ctx.drawImage(img.ship,idx*48,s.sail*48,48,48,x,y,48,48);
- if(s.hull<70){ctx.fillStyle='#000';const[dx,dy]=[Math.cos(s.a),Math.sin(s.a)*YS];
-  const holes=s.hull<35?[-9,-2,5,11]:s.hull<55?[-6,7]:[3];
-  for(const u of holes){ctx.fillRect(Math.round(s.x+dx*u),Math.round(s.y+dy*u)+3+bob,2,1);}}}
-
-function draw(){ctx.save();if(shake>0)ctx.translate(Math.round((Math.random()*2-1)*2),Math.round((Math.random()*2-1)*2));
- drawSea();ctx.translate(-camX,-camY);
- for(const s of islands)ctx.drawImage(img.island,s.x-36,s.y-30);
- for(const w of wake){ctx.globalAlpha=Math.min(1,w.life);ctx.fillStyle=w.life>1?'#fcfcfc':'#a4e4fc';ctx.fillRect(Math.round(w.x),Math.round(w.y),1,1);}ctx.globalAlpha=1;
- const ents=[];
- for(const s of islands)for(const[dx,dy,k]of s.t)ents.push({y:s.y+dy,d:()=>ctx.drawImage(img.trees,0,k*40,32,40,s.x+dx-16,s.y+dy-38,32,40)});
- for(const r of rocks)ents.push({y:r.y,d:()=>ctx.drawImage(img.rock,r.x-9,r.y-10)});
- for(const b of barrels)ents.push({y:b.y,d:()=>ctx.drawImage(img.barrel,Math.round(b.x-5),Math.round(b.y-7+(Math.sin(b.ph)>0?0:1)))});
- ents.push({y:ship.y,d:drawShip});
- ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
- for(const q of parts){ctx.fillStyle=q.c;ctx.fillRect(Math.round(q.x),Math.round(q.y),1,1);}
- ctx.font='8px "Press Start 2P", monospace';ctx.textAlign='center';ctx.textBaseline='top';
- for(const f of floats){ctx.fillStyle='#000';ctx.fillText(f.txt,Math.round(f.x)+1,Math.round(f.y)+1);ctx.fillStyle=f.c;ctx.fillText(f.txt,Math.round(f.x),Math.round(f.y));}
- ctx.textAlign='left';
- if(hb.checked){ctx.strokeStyle='#ff0';ctx.lineWidth=1;
-  for(const s of islands){ctx.beginPath();ctx.ellipse(s.x,s.y,34,20,0,0,7);ctx.stroke();ctx.strokeStyle='#0f0';ctx.beginPath();ctx.ellipse(s.x,s.y,56,38,0,0,7);ctx.stroke();ctx.strokeStyle='#ff0';}
-  for(const r of rocks){ctx.beginPath();ctx.ellipse(r.x,r.y,8,8*YS,0,0,7);ctx.stroke();}
-  ctx.fillStyle='#f0f';for(const[x,y]of hullPts())ctx.fillRect(Math.round(x)-1,Math.round(y)-1,2,2);}
- ctx.restore();hud();}
-
-function bar(x,y,w,v,col){ctx.fillStyle='#000';ctx.fillRect(x,y,w+2,6);ctx.fillStyle='#503000';ctx.fillRect(x+1,y+1,w,4);ctx.fillStyle=col;ctx.fillRect(x+1,y+1,Math.round(w*v),4);}
-function hud(){ctx.font='8px "Press Start 2P", monospace';ctx.textBaseline='top';
- ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(3,3,92,30);
- ctx.fillStyle='#fff';ctx.fillText('ROMP',6,6);bar(42,6,50,ship.hull/100,ship.hull>50?'#00a800':ship.hull>25?'#f8b800':'#d82800');
- ctx.drawImage(img.logs,0,0,12,8,6,19,12,8);ctx.fillStyle='#fff';ctx.fillText(''+wood,20,19);
- ctx.fillStyle='#000';ctx.beginPath();ctx.arc(55,23,5,0,7);ctx.fill();ctx.fillStyle='#f8b800';ctx.beginPath();ctx.arc(55,23,4,0,7);ctx.fill();ctx.fillStyle='#fce0a8';ctx.fillRect(53,21,1,2);
- ctx.fillStyle='#fff';ctx.fillText(''+gold,63,19);
- // wind en zeil
- const wx=W-46;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(wx,3,43,30);
- ctx.fillStyle='#fff';ctx.fillText('WIND',wx+3,6);
- ctx.save();ctx.translate(wx+33,22);ctx.rotate(windA);ctx.fillStyle='#a4e4fc';ctx.fillRect(-6,-1,9,2);ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(1,-4);ctx.lineTo(1,4);ctx.fill();ctx.restore();
- for(let i=0;i<3;i++){ctx.fillStyle=i<ship.sail?'#d82800':'#283a7a';ctx.fillRect(wx+4+i*6,18,4,10);}
- ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(3,H-14,64,11);ctx.fillStyle='#fce0a8';ctx.fillText(knots()+' KN',6,H-12);
- if(keys.repair&&!nearLand()){ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(40,H-30,176,12);ctx.fillStyle='#f8b800';ctx.fillText('VAAR NAAR EEN EILAND',46,H-28);}
- // minikaart
- const mw=56,mh=38,mx=W-mw-3,my=H-mh-3,sx=mw/WW,sy=mh/WH;ctx.fillStyle='#000';ctx.fillRect(mx-1,my-1,mw+2,mh+2);ctx.fillStyle='#0000bc';ctx.fillRect(mx,my,mw,mh);
- ctx.fillStyle='#58d854';for(const s of islands)ctx.fillRect(Math.round(mx+(s.x-30)*sx),Math.round(my+(s.y-16)*sy),Math.ceil(60*sx),Math.ceil(32*sy));
- ctx.fillStyle='#7c7c7c';for(const r of rocks)ctx.fillRect(Math.round(mx+r.x*sx),Math.round(my+r.y*sy),1,1);
- ctx.fillStyle='#f8b800';for(const b of barrels)ctx.fillRect(Math.round(mx+b.x*sx),Math.round(my+b.y*sy),1,1);
- ctx.strokeStyle='#fff';ctx.strokeRect(Math.round(mx+camX*sx)+.5,Math.round(my+camY*sy)+.5,Math.round(W*sx),Math.round(H*sy));
- ctx.fillStyle='#d82800';ctx.fillRect(Math.round(mx+ship.x*sx)-1,Math.round(my+ship.y*sy)-1,2,2);}
-
-let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;update(dt);draw();requestAnimationFrame(loop);}
-</script>
+__SCRIPT__

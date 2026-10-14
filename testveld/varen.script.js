@@ -1,0 +1,233 @@
+const IMG={ship:'data:image/png;base64,__SHIP__',row:'data:image/png;base64,__ROW__',enemy:'data:image/png;base64,__ENEMY__',island:'data:image/png;base64,__ISLAND__',rock:'data:image/png;base64,__ROCK__',barrel:'data:image/png;base64,__BARREL__',trees:'data:image/png;base64,__TREES__',logs:'data:image/png;base64,__LOGS__'};
+const cv=document.getElementById('game'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
+const W=cv.width,H=cv.height,WW=768,WH=528,YS=0.6,N=16;
+const img={};let loaded=0;const nImg=Object.keys(IMG).length;
+for(const k in IMG){img[k]=new Image();img[k].onload=()=>{if(++loaded===nImg)requestAnimationFrame(loop)};img[k].src=IMG[k];}
+
+// --- wereld
+const islands=[{x:150,y:120,t:[[-14,-6,0],[10,-10,2],[2,4,1]]},{x:560,y:90,t:[[-8,-4,2],[12,0,2]]},{x:640,y:380,t:[[-12,-8,5],[8,-2,6]]},
+ {x:260,y:420,t:[[0,-6,4]]},{x:420,y:250,t:[[-10,-6,3],[10,-4,0],[0,6,7]]}];
+const rocks=[[330,140],[345,150],[480,420],[700,200],[90,300],[520,330],[220,280],[610,250]].map(([x,y])=>({x,y}));
+function solidAt(x,y,pad=0){
+ for(const s of islands){const dx=(x-s.x)/(34+pad),dy=(y-s.y)/(20+pad*YS);if(dx*dx+dy*dy<1)return 'land';}
+ for(const r of rocks){if(Math.hypot(x-r.x,(y-r.y)/YS)<8+pad)return 'rots';}
+ return null;}
+const loot=[];  // drijvende tonnen (goud) en planken (hout)
+function freeSpot(pad){for(let i=0;i<80;i++){const x=30+Math.random()*(WW-60),y=30+Math.random()*(WH-60);if(!solidAt(x,y,pad))return[x,y];}return[WW/2,WH/2];}
+function spawnBarrel(){const[x,y]=freeSpot(14);loot.push({kind:'ton',x,y,ph:Math.random()*6,respawn:true});}
+for(let i=0;i<6;i++)spawnBarrel();
+
+const ship={x:330,y:320,a:-Math.PI/2,speed:0,sail:1,hull:100,hitCd:0,type:'drakar',sink:0,fireCd:0};
+let wood=30,gold=0,kills=0,t=0,windA=0.4,camX=0,camY=0,shake=0;
+const wake=[],parts=[],floats=[],proj=[],enemies=[];let wakeT=0;
+
+// --- invoer
+const keys={};const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',KeyR:'repair',Space:'fire',KeyF:'fire'};
+function press(k){if(ship.type!=='drakar')return;if(k==='up')ship.sail=Math.min(2,ship.sail+1);if(k==='down')ship.sail=Math.max(0,ship.sail-1);}
+addEventListener('keydown',e=>{const k=map[e.code];if(!k)return;e.preventDefault();if(!keys[k]&&(k==='up'||k==='down'))press(k);keys[k]=true;});
+addEventListener('keyup',e=>{const k=map[e.code];if(k){keys[k]=false;e.preventDefault();}});
+document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k,tap=b.dataset.tap;
+ const on=e=>{e.preventDefault();b.classList.add('on');if(tap)press(k);else keys[k]=true;},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('on')};
+ b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+const hb=document.getElementById('hitbox'),slow=document.getElementById('slow');
+
+// --- helpers
+const dirv=a=>{const x=Math.cos(a),y=Math.sin(a)*YS,l=Math.hypot(x,y);return[x/l,y/l];};
+const groundAngle=(dx,dy)=>Math.atan2(dy/YS,dx);
+const angDiff=(a,b)=>{let d=(b-a)%(2*Math.PI);if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;return d;};
+const ptsOf=(o,len)=>{const dx=Math.cos(o.a)*len,dy=Math.sin(o.a)*len*YS;return[[o.x+dx,o.y+dy],[o.x,o.y],[o.x-dx,o.y-dy]];};
+const hullPts=()=>ptsOf(ship,ship.type==='drakar'?15:7);
+const nearLand=()=>islands.some(s=>{const dx=(ship.x-s.x)/56,dy=(ship.y-s.y)/38;return dx*dx+dy*dy<1;});
+const knots=()=>Math.max(0,Math.round(ship.speed/3.5));
+const sdist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)/YS);
+function burst(x,y,n,cols,sp=40,g=160){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()*2-1)*sp,vy:-15-Math.random()*sp,life:0.4+Math.random()*0.3,c:cols[i%cols.length],g});}
+function say(x,y,txt,c,tt=1){floats.push({x,y,txt,c,t:tt});}
+
+// --- vijanden
+function spawnEnemy(){let x,y;for(let i=0;i<60;i++){[x,y]=freeSpot(30);if(sdist({x,y},ship)>200)break;}
+ enemies.push({x,y,a:Math.random()*6.28,speed:0,hp:60,cd:2,way:freeSpot(30),flash:0,sink:0,hitCd:0});}
+spawnEnemy();spawnEnemy();
+
+function fire(from,tx,ty,dmg,speed){const dx=tx-from.x,dy=ty-from.y,d=Math.hypot(dx,dy)||1,dur=d/speed;
+ proj.push({x:from.x,y:from.y-6,sx:from.x,sy:from.y-6,tx,ty,t:0,dur,dmg,owner:from===ship?'p':'e'});}
+
+function updateEnemy(e,dt){
+ if(e.sink>0){e.sink+=dt;if(Math.random()<dt*12)parts.push({x:e.x+(Math.random()*16-8),y:e.y,vx:0,vy:-8,life:0.7,c:'#a4e4fc',g:0});return;}
+ e.flash=Math.max(0,e.flash-dt);e.cd-=dt;e.hitCd=Math.max(0,e.hitCd-dt);
+ const pd=sdist(e,ship),hunt=ship.type==='drakar'&&ship.sink===0&&pd<130;
+ let tx,ty,want;
+ if(hunt){const ga=groundAngle(ship.x-e.x,ship.y-e.y)+Math.PI/2;tx=ship.x-Math.cos(ga)*45;ty=ship.y-Math.sin(ga)*45*YS;want=27;}
+ else{[tx,ty]=e.way;want=16;if(Math.hypot(tx-e.x,ty-e.y)<20)e.way=freeSpot(30);}
+ let da=angDiff(e.a,groundAngle(tx-e.x,ty-e.y));
+ const[lx,ly]=dirv(e.a);if(solidAt(e.x+lx*26,e.y+ly*26,4))da=1.5; // ontwijk land en rotsen
+ e.a+=Math.max(-1,Math.min(1,da))*1.3*dt;
+ e.speed+=(want-e.speed)*dt*0.6;
+ const ox=e.x,oy=e.y;const[vx,vy]=dirv(e.a);e.x+=vx*e.speed*dt;e.y+=vy*e.speed*dt;
+ e.x=Math.max(20,Math.min(WW-20,e.x));e.y=Math.max(24,Math.min(WH-10,e.y));
+ if(ptsOf(e,16).some(([x,y])=>solidAt(x,y))){e.x=ox;e.y=oy;e.speed*=-0.3;e.a+=0.8;}
+ if(hunt&&pd<95&&e.cd<=0){e.cd=2.2;const[svx,svy]=dirv(ship.a);
+  for(let i=0;i<2;i++)setTimeout(()=>{if(e.sink===0)fire(e,ship.x+svx*ship.speed*0.6+(Math.random()*8-4),ship.y+svy*ship.speed*0.6+(Math.random()*4-2),5,110)},i*150);}
+ if(e.hp<30&&Math.random()<dt*6)parts.push({x:e.x+(Math.random()*8-4),y:e.y-8,vx:(Math.random()*2-1)*4,vy:-14,life:0.9,c:e.hp<15?'#3c3c3c':'#7c7c7c',g:0});
+}
+function hurtEnemy(e,dmg,x,y){if(e.sink>0)return;e.hp-=dmg;e.flash=0.25;say(e.x,e.y-24,'-'+dmg,'#f8b800',0.8);burst(x,y,6,['#c88848','#fcfcfc']);
+ if(e.hp<=0){e.sink=0.001;kills++;shake=0.2;burst(e.x,e.y,16,['#c88848','#a4e4fc','#fcfcfc'],50);
+  for(let i=0;i<2;i++)loot.push({kind:'ton',x:e.x+(Math.random()*24-12),y:e.y+(Math.random()*10-5),ph:Math.random()*6});
+  for(let i=0;i<3;i++)loot.push({kind:'plank',x:e.x+(Math.random()*30-15),y:e.y+(Math.random()*14-7),ph:Math.random()*6});
+  setTimeout(spawnEnemy,15000);}}
+function hurtShip(dmg,x,y){if(ship.type!=='drakar'||ship.sink>0)return;ship.hull=Math.max(0,ship.hull-dmg);ship.hitCd=Math.max(ship.hitCd,0.6);shake=0.25;say(ship.x,ship.y-26,'-'+dmg,'#f83800');burst(x,y,8,['#c88848','#fcfcfc']);
+ if(ship.hull<=0){ship.sink=0.001;ship.speed=0;burst(ship.x,ship.y,20,['#c88848','#a4e4fc','#fcfcfc'],55);say(ship.x,ship.y-30,'GEZONKEN!','#fcfcfc',1.6);}}
+
+function update(dt){
+ t+=dt;windA=0.4+Math.sin(t/25)*0.9;
+ const s=ship;
+ // zinken -> roeiboot
+ if(s.sink>0){s.sink+=dt;if(Math.random()<dt*14)parts.push({x:s.x+(Math.random()*20-10),y:s.y,vx:0,vy:-8,life:0.7,c:'#a4e4fc',g:0});
+  if(s.sink>1.8){s.sink=0;s.type='roeiboot';s.hull=0;s.sail=0;s.speed=0;say(s.x,s.y-20,'ROEIBOOT','#f8b800',1.4);}}
+ const drakar=s.type==='drakar',alive=s.sink===0;
+ // sturen
+ const turn=(drakar?1.5:2.2)*(0.4+0.6*Math.min(1,Math.abs(s.speed)/18));
+ if(alive){if(keys.left)s.a-=turn*dt;if(keys.right)s.a+=turn*dt;}
+ // snelheid: crew roeit altijd, het zeil helpt ook bij zijwind; tegen de wind in blijft er genoeg vaart over
+ let target;
+ if(drakar){const eff=0.35+0.65*(0.5+0.5*Math.cos(s.a-windA));target=(14+[0,0.55,1][s.sail]*44*eff)*(0.5+0.5*s.hull/100);}
+ else target=18;
+ const repairing=keys.repair&&nearLand()&&Math.abs(s.speed)<4&&wood>0&&(drakar?s.hull<100:true);
+ if(repairing||!alive)target=0;
+ s.speed+=(target-s.speed)*dt*(target<s.speed?0.9:0.5);
+ const[vx,vy]=dirv(s.a);const ox=s.x,oy=s.y;
+ s.x+=vx*s.speed*dt;s.y+=vy*s.speed*dt;s.x=Math.max(20,Math.min(WW-20,s.x));s.y=Math.max(24,Math.min(WH-10,s.y));
+ if(s.hitCd>0)s.hitCd-=dt;
+ const hit=hullPts().map(([x,y])=>solidAt(x,y)).find(Boolean);
+ if(hit){s.x=ox;s.y=oy;if(s.hitCd<=0){s.hitCd=0.6;const[bx,by]=hullPts()[0];
+   if(drakar)hurtShip(Math.round((hit==='rots'?10:5)+Math.abs(s.speed)*0.35),bx,by);else burst(bx,by,6,['#a4e4fc','#fcfcfc']);}
+  s.speed=-s.speed*0.3;}
+ // rammen: boeg tegen een vijand
+ if(drakar&&alive)for(const e of enemies){if(e.sink>0)continue;const[bx,by]=hullPts()[0];
+  if(ptsOf(e,16).some(([x,y])=>Math.hypot(x-bx,(y-by)/YS)<9)&&e.hitCd<=0){e.hitCd=0.8;s.hitCd=0.8;
+   const dmg=Math.round(4+Math.abs(s.speed)*0.7);hurtEnemy(e,dmg,bx,by);hurtShip(Math.round(dmg*0.25),bx,by);s.speed=-s.speed*0.4;e.speed=-6;}}
+ // repareren of herbouwen aan land
+ if(repairing){s.repT=(s.repT||0)+dt;if(s.repT>0.4){s.repT=0;wood--;
+   if(drakar){s.hull=Math.min(100,s.hull+5);say(s.x,s.y-26,'+5','#b8f818',0.8);}
+   else{s.hull+=5;say(s.x,s.y-20,'BOUW '+s.hull+'/40','#b8f818',0.8);if(s.hull>=40){s.type='drakar';s.sail=1;say(s.x,s.y-34,'DRAKAR HERBOUWD!','#f8b800',1.6);burst(s.x,s.y-8,14,['#f8b800','#fcfcfc'],40);}}}}
+ // speren gooien
+ s.fireCd=Math.max(0,s.fireCd-dt);
+ if(keys.fire&&drakar&&alive&&s.fireCd<=0){s.fireCd=1;let best=null,bd=95;
+  for(const e of enemies){if(e.sink>0)continue;const d=sdist(e,s);if(d<bd){bd=d;best=e;}}
+  if(best){const[evx,evy]=dirv(best.a);const lead=bd/130;
+   for(let i=0;i<3;i++)setTimeout(()=>{if(best.sink===0)fire(s,best.x+evx*best.speed*lead+(Math.random()*8-4),best.y+evy*best.speed*lead+(Math.random()*4-2),6,130)},i*90);}
+  else say(s.x,s.y-30,'GEEN DOEL','#97a3d0',0.7);}
+ // projectielen
+ for(let i=proj.length-1;i>=0;i--){const p=proj[i];p.t+=dt;const k=Math.min(1,p.t/p.dur);p.x=p.sx+(p.tx-p.sx)*k;p.y=p.sy+(p.ty-p.sy)*k+6*k;
+  if(k>=1){let hitSomething=false;
+   if(p.owner==='p'){for(const e of enemies){if(e.sink===0&&ptsOf(e,16).some(([x,y])=>Math.hypot(x-p.x,(y-p.y)/YS)<9)){hurtEnemy(e,p.dmg,p.x,p.y);hitSomething=true;break;}}}
+   else if(hullPts().some(([x,y])=>Math.hypot(x-p.x,(y-p.y)/YS)<9)){hurtShip(p.dmg,p.x,p.y);hitSomething=true;}
+   if(!hitSomething)burst(p.x,p.y,4,['#a4e4fc','#fcfcfc'],20,140);
+   proj.splice(i,1);}}
+ for(const e of enemies)updateEnemy(e,dt);
+ for(let i=enemies.length-1;i>=0;i--)if(enemies[i].sink>2)enemies.splice(i,1);
+ // buit oppikken
+ for(let i=loot.length-1;i>=0;i--){const b=loot[i];b.ph+=dt*2;
+  if(alive&&hullPts().some(([x,y])=>Math.hypot(x-b.x,(y-b.y)/YS)<10)){
+   if(b.kind==='ton'){const g=5+Math.floor(Math.random()*11);gold+=g;say(b.x,b.y-10,'+'+g,'#f8b800');}
+   else{wood+=2;say(b.x,b.y-10,'+2 HOUT','#c88848');}
+   if(b.respawn)setTimeout(spawnBarrel,8000);loot.splice(i,1);burst(b.x,b.y,6,['#a4e4fc']);}}
+ // kielzog, boegspray, lekken
+ wakeT-=dt;if(Math.abs(s.speed)>3&&wakeT<=0){wakeT=0.05;const[sx,sy]=hullPts()[2];const px=-vy,py=vx;
+  for(const side of[-1,1])wake.push({x:sx+px*side*2,y:sy+py*side*2,vx:px*side*(4+s.speed*0.12),vy:py*side*(4+s.speed*0.12),life:1.8});}
+ for(const e of enemies)if(e.sink===0&&e.speed>5&&Math.random()<dt*20){const[sx,sy]=ptsOf(e,16)[2];wake.push({x:sx,y:sy,vx:0,vy:0,life:1.2});}
+ if(s.speed>30&&Math.random()<dt*25){const[bx,by]=hullPts()[0];parts.push({x:bx+(Math.random()*4-2),y:by,vx:(Math.random()*2-1)*20,vy:-25-Math.random()*20,life:0.4,c:'#fcfcfc',g:120});}
+ if(drakar&&s.hull<40&&alive&&Math.random()<dt*3)parts.push({x:s.x+(Math.random()*10-5),y:s.y+2,vx:0,vy:-6,life:0.8,c:'#a4e4fc',g:0});
+ for(let i=wake.length-1;i>=0;i--){const w=wake[i];w.x+=w.vx*dt;w.y+=w.vy*dt;w.vx*=0.97;w.vy*=0.97;w.life-=dt;if(w.life<=0)wake.splice(i,1);}
+ for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.vy+=q.g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(q.life<=0)parts.splice(i,1);}
+ for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;floats[i].y-=12*dt;if(floats[i].t<=0)floats.splice(i,1);}
+ if(shake>0)shake-=dt;
+ camX=Math.round(Math.max(0,Math.min(WW-W,s.x-W/2)));camY=Math.round(Math.max(0,Math.min(WH-H,s.y-H/2-8)));
+}
+
+// --- zee
+const seaImg=ctx.createImageData(W,H);
+const hash=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return(h^(h>>>16))>>>0;};
+function drawSea(){const d=seaImg.data,wx0=camX,wy0=camY;const ox=t*Math.cos(windA)*10,oy=t*Math.sin(windA)*6;const fl=Math.floor(t*3);
+ for(let sy=0;sy<H;sy++){const wy=wy0+sy;for(let sx=0;sx<W;sx++){const wx=wx0+sx,i=(sy*W+sx)*4;
+  let c0=0,c1=88,c2=248;
+  const gx=Math.floor(wx-ox),gy=Math.floor(wy-oy),cx=Math.floor(gx/16),cy=Math.floor(gy/10),lx=((gx%16)+16)%16,ly=((gy%10)+10)%10,h=hash(cx,cy);
+  const dxp=h%11,dyp=(h>>4)%8;
+  if(ly===dyp&&lx>=dxp&&lx<dxp+3){c0=60;c1=188;c2=252;if(((h>>8)+fl)%5===0&&lx===dxp+1){c0=164;c1=228;c2=252;}}
+  else if(ly===dyp+1&&lx>=dxp-1&&lx<dxp+4){c0=0;c1=0;c2=188;}
+  for(const s of islands){const ex=(wx-s.x)/34,ey=(wy-s.y)/20,e=ex*ex+ey*ey;if(e>=1&&e<1.28){const f=(Math.floor(e*20)+fl)%3;if(f===0){c0=252;c1=252;c2=252;}else{c0=164;c1=228;c2=252;}}}
+  for(const r of rocks){const e=Math.hypot(wx-r.x,(wy-r.y)/YS);if(e>=7&&e<9.5&&(Math.floor(e*3)+fl)%2===0){c0=164;c1=228;c2=252;}}
+  d[i]=c0;d[i+1]=c1;d[i+2]=c2;d[i+3]=255;}}
+ ctx.putImageData(seaImg,0,0);}
+
+const idxOf=a=>{let i=Math.round(a/(2*Math.PI/N));return((i%N)+N)%N;};
+function drawSinking(im,sx,sy,fw,fh,x,y,p){const cut=Math.round(fh*(0.25+0.6*p));ctx.globalAlpha=1-p*0.6;ctx.drawImage(im,sx,sy,fw,fh-cut,x,y+Math.round(cut*0.6),fw,fh-cut);ctx.globalAlpha=1;}
+function drawShip(){const s=ship,i=idxOf(s.a),bob=Math.sin(t*2.2)>0.6?1:0;
+ if(s.type==='roeiboot'){ctx.drawImage(img.row,i*60,0,60,60,Math.round(s.x-30),Math.round(s.y-40)+bob,60,60);return;}
+ const x=Math.round(s.x-24),y=Math.round(s.y-32)+bob;
+ if(s.sink>0){drawSinking(img.ship,i*48,s.sail*48,48,48,x,y,Math.min(1,s.sink/1.8));return;}
+ if(s.hitCd>0.4&&Math.floor(t*20)%2)return; // knipperen bij een treffer
+ ctx.drawImage(img.ship,i*48,s.sail*48,48,48,x,y,48,48);
+ if(s.hull<70){ctx.fillStyle='#000';const[dx,dy]=[Math.cos(s.a),Math.sin(s.a)*YS];
+  for(const u of(s.hull<35?[-9,-2,5,11]:s.hull<55?[-6,7]:[3]))ctx.fillRect(Math.round(s.x+dx*u),Math.round(s.y+dy*u)+3+bob,2,1);}}
+function drawEnemy(e){const i=idxOf(e.a),x=Math.round(e.x-30),y=Math.round(e.y-40);
+ if(e.sink>0){drawSinking(img.enemy,i*60,0,60,60,x,y,Math.min(1,e.sink/2));return;}
+ if(e.flash>0&&Math.floor(t*24)%2)return;
+ ctx.drawImage(img.enemy,i*60,0,60,60,x,y,60,60);}
+function drawProj(p){const k=Math.min(1,p.t/p.dur),z=Math.sin(Math.PI*k)*(p.owner==='p'?10:7);
+ ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(Math.round(p.x),Math.round(p.y),2,1);
+ const ang=Math.atan2(p.ty-p.sy,p.tx-p.sx),ex=Math.cos(ang)*3,ey=Math.sin(ang)*3,px=Math.round(p.x),py=Math.round(p.y-z);
+ ctx.strokeStyle=p.owner==='p'?'#ac7c00':'#503000';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(px-ex+.5,py-ey+.5);ctx.lineTo(px+ex+.5,py+ey+.5);ctx.stroke();
+ ctx.fillStyle=p.owner==='p'?'#fcfcfc':'#f83800';ctx.fillRect(Math.round(px+ex),Math.round(py+ey),1,1);}
+
+function draw(){ctx.save();if(shake>0)ctx.translate(Math.round((Math.random()*2-1)*2),Math.round((Math.random()*2-1)*2));
+ drawSea();ctx.translate(-camX,-camY);
+ for(const s of islands)ctx.drawImage(img.island,s.x-36,s.y-30);
+ for(const w of wake){ctx.globalAlpha=Math.min(1,w.life);ctx.fillStyle=w.life>1?'#fcfcfc':'#a4e4fc';ctx.fillRect(Math.round(w.x),Math.round(w.y),1,1);}ctx.globalAlpha=1;
+ const ents=[];
+ for(const s of islands)for(const[dx,dy,k]of s.t)ents.push({y:s.y+dy,d:()=>ctx.drawImage(img.trees,0,k*40,32,40,s.x+dx-16,s.y+dy-38,32,40)});
+ for(const r of rocks)ents.push({y:r.y,d:()=>ctx.drawImage(img.rock,r.x-9,r.y-10)});
+ for(const b of loot)ents.push({y:b.y,d:()=>{const bob=Math.sin(b.ph)>0?0:1;
+  if(b.kind==='ton')ctx.drawImage(img.barrel,Math.round(b.x-5),Math.round(b.y-7+bob));else ctx.drawImage(img.logs,0,0,12,8,Math.round(b.x-6),Math.round(b.y-6+bob),12,8);}});
+ for(const e of enemies)ents.push({y:e.y,d:()=>drawEnemy(e)});
+ ents.push({y:ship.y,d:drawShip});
+ ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
+ for(const p of proj)drawProj(p);
+ for(const q of parts){ctx.globalAlpha=Math.min(1,q.life*2);ctx.fillStyle=q.c;ctx.fillRect(Math.round(q.x),Math.round(q.y),1,1);}ctx.globalAlpha=1;
+ ctx.font='8px "Press Start 2P", monospace';ctx.textAlign='center';ctx.textBaseline='top';
+ for(const f of floats){ctx.fillStyle='#000';ctx.fillText(f.txt,Math.round(f.x)+1,Math.round(f.y)+1);ctx.fillStyle=f.c;ctx.fillText(f.txt,Math.round(f.x),Math.round(f.y));}
+ ctx.textAlign='left';
+ if(hb.checked){ctx.strokeStyle='#ff0';ctx.lineWidth=1;
+  for(const s of islands){ctx.beginPath();ctx.ellipse(s.x,s.y,34,20,0,0,7);ctx.stroke();ctx.strokeStyle='#0f0';ctx.beginPath();ctx.ellipse(s.x,s.y,56,38,0,0,7);ctx.stroke();ctx.strokeStyle='#ff0';}
+  for(const r of rocks){ctx.beginPath();ctx.ellipse(r.x,r.y,8,8*YS,0,0,7);ctx.stroke();}
+  ctx.strokeStyle='#f0f';ctx.beginPath();ctx.ellipse(ship.x,ship.y,95,95*YS,0,0,7);ctx.stroke();
+  ctx.strokeStyle='#f83800';for(const e of enemies){ctx.beginPath();ctx.ellipse(e.x,e.y,130,130*YS,0,0,7);ctx.stroke();}
+  ctx.fillStyle='#f0f';for(const[x,y]of hullPts())ctx.fillRect(Math.round(x)-1,Math.round(y)-1,2,2);
+  ctx.fillStyle='#f83800';for(const e of enemies)for(const[x,y]of ptsOf(e,16))ctx.fillRect(Math.round(x)-1,Math.round(y)-1,2,2);}
+ ctx.restore();hud();}
+
+function bar(x,y,w,v,col){ctx.fillStyle='#000';ctx.fillRect(x,y,w+2,6);ctx.fillStyle='#503000';ctx.fillRect(x+1,y+1,w,4);ctx.fillStyle=col;ctx.fillRect(x+1,y+1,Math.round(w*Math.max(0,Math.min(1,v))),4);}
+function hud(){ctx.font='8px "Press Start 2P", monospace';ctx.textBaseline='top';
+ ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(3,3,92,30);ctx.fillStyle='#fff';
+ if(ship.type==='drakar'){ctx.fillText('ROMP',6,6);bar(42,6,50,ship.hull/100,ship.hull>50?'#00a800':ship.hull>25?'#f8b800':'#d82800');}
+ else{ctx.fillText('BOUW',6,6);bar(42,6,50,ship.hull/40,'#ac7c00');}
+ ctx.drawImage(img.logs,0,0,12,8,6,19,12,8);ctx.fillStyle='#fff';ctx.fillText(''+wood,20,19);
+ ctx.fillStyle='#000';ctx.beginPath();ctx.arc(55,23,5,0,7);ctx.fill();ctx.fillStyle='#f8b800';ctx.beginPath();ctx.arc(55,23,4,0,7);ctx.fill();ctx.fillStyle='#fce0a8';ctx.fillRect(53,21,1,2);
+ ctx.fillStyle='#fff';ctx.fillText(''+gold,63,19);
+ const wx=W-46;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(wx,3,43,30);ctx.fillStyle='#fff';ctx.fillText('WIND',wx+3,6);
+ ctx.save();ctx.translate(wx+33,22);ctx.rotate(windA);ctx.fillStyle='#a4e4fc';ctx.fillRect(-6,-1,9,2);ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(1,-4);ctx.lineTo(1,4);ctx.fill();ctx.restore();
+ for(let i=0;i<3;i++){ctx.fillStyle=i<ship.sail?'#d82800':'#283a7a';ctx.fillRect(wx+4+i*6,18,4,10);}
+ ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(3,H-14,112,11);ctx.fillStyle='#fce0a8';ctx.fillText(knots()+' KN',6,H-12);ctx.fillStyle='#f83800';ctx.fillText('X'+kills,62,H-12);
+ // speer-cooldown
+ if(ship.type==='drakar'){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(100,3,56,11);ctx.fillStyle='#fff';ctx.fillText('SPEER',103,5);bar(100,15,54,1-ship.fireCd,'#f8b800');}
+ let msg='';if(keys.repair&&!nearLand())msg='VAAR NAAR EEN EILAND';else if(ship.type==='roeiboot'&&nearLand())msg='HOUD R: DRAKAR BOUWEN';else if(keys.repair&&wood<=0)msg='GEEN HOUT MEER';
+ if(msg){ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(28,H-30,200,12);ctx.fillStyle='#f8b800';ctx.textAlign='center';ctx.fillText(msg,128,H-28);ctx.textAlign='left';}
+ const mw=56,mh=38,mx=W-mw-3,my=H-mh-3,sx=mw/WW,sy=mh/WH;ctx.fillStyle='#000';ctx.fillRect(mx-1,my-1,mw+2,mh+2);ctx.fillStyle='#0000bc';ctx.fillRect(mx,my,mw,mh);
+ ctx.fillStyle='#58d854';for(const s of islands)ctx.fillRect(Math.round(mx+(s.x-30)*sx),Math.round(my+(s.y-16)*sy),Math.ceil(60*sx),Math.ceil(32*sy));
+ ctx.fillStyle='#7c7c7c';for(const r of rocks)ctx.fillRect(Math.round(mx+r.x*sx),Math.round(my+r.y*sy),1,1);
+ ctx.fillStyle='#f8b800';for(const b of loot)ctx.fillRect(Math.round(mx+b.x*sx),Math.round(my+b.y*sy),1,1);
+ ctx.fillStyle='#000';for(const e of enemies)if(e.sink===0)ctx.fillRect(Math.round(mx+e.x*sx)-1,Math.round(my+e.y*sy)-1,3,2);
+ ctx.strokeStyle='#fff';ctx.strokeRect(Math.round(mx+camX*sx)+.5,Math.round(my+camY*sy)+.5,Math.round(W*sx),Math.round(H*sy));
+ ctx.fillStyle='#d82800';ctx.fillRect(Math.round(mx+ship.x*sx)-1,Math.round(my+ship.y*sy)-1,2,2);}
+
+let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;update(dt);draw();requestAnimationFrame(loop);}
