@@ -88,7 +88,27 @@ Deze figuren zijn nog statisch en hebben alleen een voorkant, zonder animaties.
 - Elk blok is **12×8 px**, met per boomsoort een rij in dezelfde volgorde als de bomen.
 - Het blok heeft de kleur van de stam waar het vandaan komt. De berk geeft een wit blok met zwarte vlekjes, en het jonge boompje een dun takje.
 
-## Testveld — `testveld/index.html`
+### Zee — `assets/zee/`
+- `schip_spritesheet.png`: het vikingschip, elk frame **48×48 px**.
+  - Er zijn **16 kolommen**. Dat zijn de richtingen in stappen van 22,5°: kolom 0 is naar rechts (oost), kolom 4 naar beneden, kolom 8 naar links en kolom 12 naar boven.
+  - Er zijn **3 rijen** voor de zeilstand: rij 0 is gestreken, rij 1 half gehesen en rij 2 vol.
+  - Het midden van de romp ligt op `(24, 32)`.
+  - Het schip heeft een drakenkop, rode en gele schilden langs de reling, roeibanken, een rood-wit gestreept zeil en een viking aan het roer.
+- `eiland.png` (72×52), `rots.png` (18×14) en `ton.png` (10×10).
+- In 2.5D wordt de grondrichting verticaal samengedrukt met **0,6** (`YS`). Dat geldt zowel voor het tekenen van het schip als voor de bewegingsrichting.
+- De assets worden gegenereerd door `tools/zee.py`, dat de helper `tools/pixel.py` gebruikt.
+
+## Testveld varen — `testveld/varen.html`
+- De bron is `testveld/varen.src.html`. Met `python3 tools/bouw_varen.py` worden de assets erin gebakken.
+- De wereld is 768×528 px en de camera volgt het schip. Rechtsonder staat een minikaart.
+- **Sturen** doe je met ←/→ of A/D. Ook bij weinig vaart kan de crew het schip langzaam draaien.
+- **Zeil** hijs je met ↑ en strijk je met ↓, in 3 standen. De snelheid is roeien plus zeil maal de windfactor: met de wind mee het snelst, tegen de wind in alleen roeien. De wind draait langzaam.
+- **Schade**: als je botst met een rots of eiland, gaat er schade van de romp af. Hoe hoger de snelheid, hoe meer schade. Het schip stuitert terug en je krijgt splinters en schermschudden te zien. Een beschadigde romp vaart langzamer, krijgt gaten en lekt.
+- **Repareren**: lig stil vlak bij een eiland en houd R of REPAREER ingedrukt. Dat kost 1 hout per +5 romp.
+- **Tonnen** drijven op zee. Vaar eroverheen voor 5 tot 15 goud. Ze komen na 8 s ergens anders terug.
+- Verder zijn er een kielzog, boegspray bij hoge snelheid, golfjes die met de wind meedrijven en schuim rond eilanden en rotsen.
+
+## Testveld lopen — `testveld/index.html`
 Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingebakken. Het veld is 256×176 px en wordt opgeschaald.
 
 - Je loopt met de pijltjes of WASD, sprint met Shift en hakt met de spatiebalk. Op touchscreens zijn er knoppen voor lopen, REN (aan/uit) en HAK.
@@ -112,4 +132,4 @@ Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingeb
 - Iconen voor **hout, goud en eten**, plus een HUD met de drie balken.
 - Animaties voor de crew: lopen in vier richtingen.
 - Een eigen hak-animatie naar links, zodat de bijl ook daar in de rechterhand blijft.
-- Water en zee voor het varen, steden en vijandelijke boten.
+- Op zee: vijandelijke boten, steden om te plunderen, en de crew zichtbaar op het schip.
