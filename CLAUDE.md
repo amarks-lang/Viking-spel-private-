@@ -159,6 +159,7 @@ Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingeb
 - **Niet goed**: dunne of voorovergebogen zijaanzichten, een plat achterhoofd, en levensbalken op bomen.
 - **Hoorns zitten aan de zijkanten van de helm.** In het zijaanzicht zie je daarom één hoorn die uit het midden van de helm omhoog buigt, niet één voor en één achter.
 - Vier varianten moeten echt verschillen in silhouet en karakter, niet alleen in kleur of formaat.
+- **Schuin (3/4-aanzicht)**: de helm blijft recht boven het lijf en het hoofd houdt dezelfde ronde omtrek als de voor- of achterkant. Alleen het gezicht en de baard schuiven daarbinnen mee. Een verschoven hoofd, een bolling of een baardstrook langs de schouder vond Aron er raar uitzien.
 
 ## Volgende stappen
 - De **boot**, in drie staten: in aanbouw, heel en kapot.
