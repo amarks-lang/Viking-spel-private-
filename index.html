@@ -68,6 +68,9 @@ const TESTVELDEN = [
   { titel:'Speler in acht richtingen', link:'testveld/index.html', plaatje:'speler1', kleur:'#58d854', tag:'NIEUW',
     tekst:'De nieuwe viking loopt ook schuin. Hak bomen om in het veld met de beek.',
     toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken' },
+  { titel:'Het dorp', link:'testveld/dorp.html', plaatje:'dorp', kleur:'#58d854', tag:'NIEUW',
+    tekst:'Loop door het vikingdorp. Hak hout voor de hoofdman, huur crew in en koop eten bij de kraam.',
+    toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie praten of hakken' },
 ];
 
 // --- Kleine animaties op de kaarten, getekend uit de echte spritesheets ---
@@ -76,6 +79,8 @@ const SHEETS = {
   speler1: laad('assets/speler/speler_spritesheet.png'),
   schip:   laad('assets/zee/schip_spritesheet.png'),
   bomen:   laad('assets/wereld/bomen_spritesheet.png'),
+  hut:     laad('assets/dorp/hut.png'),
+  kraam:   laad('assets/dorp/kraam.png'),
 };
 const LOOP = [1,0,2,0];
 
@@ -90,6 +95,14 @@ function loper(sheet, rijen){
   };
 }
 const TEKENAARS = {
+  dorp: (ctx, t) => {
+    const s = SHEETS.speler1; if(!s.complete || !s.naturalWidth || !SHEETS.hut.complete || !SHEETS.kraam.complete) return;
+    ctx.fillStyle = '#e4a868'; ctx.fillRect(0, 40, 96, 10);            // zandpad
+    ctx.drawImage(SHEETS.hut, -4, -12);
+    const x = 26 + ((t*14) % 26);                                       // de viking loopt over het pad
+    ctx.drawImage(s, LOOP[Math.floor(t/0.15) % 4]*20, 2*24, 20, 24, x|0, 22, 20, 24);
+    ctx.drawImage(SHEETS.kraam, 58, 6);
+  },
   speler1: loper('speler1', [0,5,2,6,1,7,4,8]),
   schip: (ctx, t) => {
     const s = SHEETS.schip; if(!s.complete || !s.naturalWidth) return;

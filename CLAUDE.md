@@ -162,6 +162,19 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
 - Tonnen met 5 tot 15 goud drijven op zee en komen na 8 s ergens anders terug.
 - Verder zijn er een kielzog voor speler en vijanden, boegspray bij hoge snelheid, golfjes die met de wind meedrijven en schuim rond eilanden en rotsen.
 
+## Testveld dorp — `testveld/dorp.html`
+- Net als bij varen zijn er twee bronbestanden: `testveld/dorp.src.html` (opmaak, dezelfde als het testveld lopen) en `testveld/dorp.script.js` (het spel). `python3 tools/bouw_dorp.py` voegt ze samen en bakt de assets erin.
+- De wereld is 400×288 px; het beeld is 256×176 en de camera volgt de speler.
+- Zes gebouwen (langhuis, twee hutten, smidse, opslag, kraam) met een botsvlak op de grond (`BOUW[..].voet`). Achter een dak kun je langslopen, want alles wordt op y gesorteerd.
+- **Spatie/E of ACTIE** praat met een dorpeling als je naast hem staat (er verschijnt een wolkje), en hakt anders. Vasthouden blijft hakken.
+- Spelletje om de balken te testen: je begint met 10 goud en 70 health, en je health zakt 1 per 3 s.
+  - **Hoofdman**: breng 5 hout en je krijgt 20 goud.
+  - **Speervechter** (15 goud) en **Schildmuur** (20 goud) kun je inhuren; ze gaan dan mee als crew.
+  - **Schildmaagd** bij de kraam: eten voor 5 goud, +25 health.
+  - **Berserker** bij de smidse en **Runenmeester** zeggen alleen iets.
+- Rook uit de schoorsteen van de smidse en het rookgat van het langhuis; de kolen gloeien. 14 bomen rond het dorp om te hakken.
+- HUD bovenaan: hout, goud, een crewbalk (max 4) en een healthbalk die knippert onder 25.
+
 ## Testveld lopen — `testveld/index.html`
 Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingebakken. Het veld is 256×176 px en wordt opgeschaald.
 
