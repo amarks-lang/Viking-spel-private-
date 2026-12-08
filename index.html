@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vikingspel · Testvelden</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<style>
+/* NES-donker, zelfde look als de testvelden */
+:root{
+  --bg:#0d1020; --panel:#171b33; --line:#2b3160; --fg:#e8e6f0; --dim:#9a9cc0;
+  --gold:#f8b800; --gold-d:#ac7c00; --red:#d82800; --btn:#262c55; --btn-press:#3b4384;
+  --pix:'Press Start 2P', ui-monospace, monospace; --body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.5;
+  padding:24px max(16px,env(safe-area-inset-left,0px)) 40px}
+main{max-width:960px;margin:0 auto}
+header{text-align:center;margin-bottom:28px}
+h1{font-family:var(--pix);font-size:20px;color:var(--gold);margin:0 0 12px;letter-spacing:1px;
+  text-shadow:3px 3px 0 #000}
+header p{color:var(--dim);margin:0;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+.card{background:var(--panel);border:4px solid var(--line);box-shadow:4px 4px 0 #000;display:flex;flex-direction:column;
+  color:inherit;text-decoration:none;transition:transform .08s}
+.card:hover,.card:focus-visible{border-color:var(--gold);transform:translate(-2px,-2px);box-shadow:6px 6px 0 #000;outline:none}
+.card:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #000}
+.thumb{background:var(--th,#58d854);border-bottom:4px solid #000;line-height:0}
+.thumb canvas{width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;flex:1}
+h2{font-family:var(--pix);font-size:12px;margin:0;line-height:1.6}
+.tag{font-family:var(--pix);font-size:8px;padding:4px 6px;background:var(--red);color:#fff;vertical-align:middle;margin-left:6px;white-space:nowrap}
+.tag.nieuw{background:var(--gold);color:#000}
+.desc{margin:0;font-size:14px;color:var(--fg)}
+.keys{margin:0;font-size:13px;color:var(--dim)}
+.play{margin-top:auto;align-self:flex-start;font-family:var(--pix);font-size:11px;background:var(--btn);border:3px solid var(--line);
+  padding:10px 14px}
+.card:hover .play,.card:focus-visible .play{background:var(--gold);color:#000;border-color:var(--gold-d)}
+footer{margin-top:32px;text-align:center;color:var(--dim);font-size:13px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>VIKINGSPEL</h1>
+    <p>Kies een testveld om uit te proberen.</p>
+  </header>
+  <div class="grid" id="lijst"></div>
+  <footer>Hout · Crew · Health</footer>
+</main>
+
+<script>
+/*
+  Nieuw testveld toevoegen? Zet er hieronder één regel bij.
+    titel   : naam op de kaart
+    link    : pad naar de pagina (vanaf de hoofdmap van de repo)
+    tekst   : één zin over wat je kunt doen
+    toetsen : besturing
+    tag     : optioneel, bijv. 'NIEUW' of 'PREVIEW'
+    plaatje : welk animatie-plaatje de kaart toont (zie TEKENAARS onderaan)
+    kleur   : achtergrondkleur van het plaatje
+*/
+const TESTVELDEN = [
+  { titel:'Op zee', link:'testveld/varen.html', plaatje:'schip', kleur:'#0058f8',
+    tekst:'Vaar met de drakar, vecht tegen vijandelijke schepen en verzamel goud en hout.',
+    toetsen:'←/→ sturen · ↑/↓ zeil · Spatie gooien · R repareren' },
+  { titel:'Speler in acht richtingen', link:'testveld/speler_v2.html', plaatje:'speler2', kleur:'#58d854', tag:'NIEUW',
+    tekst:'De nieuwe viking loopt ook schuin. Hak bomen om in het veld met de beek.',
+    toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken' },
+  { titel:'Lopen en hakken', link:'testveld/index.html', plaatje:'speler1', kleur:'#4cc44c',
+    tekst:'Het eerste testveld: de viking in vier richtingen, bomen en houtblokken.',
+    toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken' },
+];
+
+// --- Kleine animaties op de kaarten, getekend uit de echte spritesheets ---
+function laad(src){ const i=new Image(); i.src=src; return i; }
+const SHEETS = {
+  speler1: laad('assets/speler/speler_spritesheet.png'),
+  speler2: laad('assets/site/speler_v2_preview.png'),
+  schip:   laad('assets/zee/schip_spritesheet.png'),
+  bomen:   laad('assets/wereld/bomen_spritesheet.png'),
+};
+const LOOP = [1,0,2,0];
+
+function loper(sheet, rijen){
+  return (ctx, t) => {
+    const s = SHEETS[sheet]; if(!s.complete || !s.naturalWidth) return;
+    ctx.drawImage(SHEETS.bomen, 0, 0, 32, 40, 4, 6, 32, 40);          // eik links
+    ctx.drawImage(SHEETS.bomen, 0, 80, 32, 40, 60, 2, 32, 40);        // spar rechts
+    const rij = rijen[Math.floor(t/1.2) % rijen.length];
+    const kol = LOOP[Math.floor(t/0.15) % 4];
+    ctx.drawImage(s, kol*20, rij*24, 20, 24, 38, 20, 20, 24);
+  };
+}
+const TEKENAARS = {
+  speler1: loper('speler1', [0,2,1,4]),
+  speler2: loper('speler2', [0,5,2,6,1,7,4,8]),
+  schip: (ctx, t) => {
+    const s = SHEETS.schip; if(!s.complete || !s.naturalWidth) return;
+    // golfjes
+    ctx.fillStyle = '#3cbcfc';
+    for(let i=0;i<6;i++){ const x=((i*23 + t*8) % 110) - 8, y=8 + (i*17)%40; ctx.fillRect(x|0, y, 6, 1); }
+    const kol = Math.floor(t/0.25) % 16;
+    ctx.drawImage(s, kol*48, 2*48, 48, 48, 24, -2, 48, 48);
+  },
+};
+
+const lijst = document.getElementById('lijst');
+const levend = [];
+for(const v of TESTVELDEN){
+  const a = document.createElement('a');
+  a.className = 'card'; a.href = v.link;
+  a.innerHTML = `
+    <div class="thumb" style="--th:${v.kleur||'#58d854'}"><canvas width="96" height="50"></canvas></div>
+    <div class="body">
+      <h2>${v.titel}${v.tag ? `<span class="tag ${v.tag==='NIEUW'?'nieuw':''}">${v.tag}</span>` : ''}</h2>
+      <p class="desc">${v.tekst}</p>
+      <p class="keys">${v.toetsen||''}</p>
+      <span class="play">SPEEL ▶</span>
+    </div>`;
+  lijst.appendChild(a);
+  const ctx = a.querySelector('canvas').getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  levend.push({ctx, kleur:v.kleur||'#58d854', teken:TEKENAARS[v.plaatje]});
+}
+function frame(ms){
+  const t = ms/1000;
+  for(const k of levend){
+    k.ctx.fillStyle = k.kleur; k.ctx.fillRect(0,0,96,50);
+    if(k.teken) k.teken(k.ctx, t);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
