@@ -1,0 +1,61 @@
+<title>Viking Testveld · Dorp</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<style>
+/* Layout: één speelveld bovenaan, besturing eronder; NES-donker, één vaste look */
+:root{
+  --bg:#0d1020; --panel:#171b33; --line:#2b3160; --fg:#e8e6f0; --dim:#9a9cc0;
+  --gold:#f8b800; --red:#d82800; --btn:#262c55; --btn-press:#3b4384;
+  --pix:'Press Start 2P', ui-monospace, monospace; --body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  color-scheme: dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px;
+  display:flex;flex-direction:column;align-items:center;gap:14px;box-sizing:border-box;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+h1{font-family:var(--pix);font-size:14px;letter-spacing:1px;margin:0;color:var(--gold);text-align:center}
+.frame{width:100%;max-width:768px;border:4px solid var(--line);background:#000;line-height:0;box-sizing:border-box}
+canvas{width:100%;height:auto;image-rendering:pixelated;image-rendering:crisp-edges;display:block;touch-action:none}
+.controls{width:100%;max-width:768px;display:flex;justify-content:space-between;align-items:center;gap:16px}
+.dpad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:4px}
+.dpad button:nth-child(1){grid-column:2;grid-row:1}
+.dpad button:nth-child(2){grid-column:1;grid-row:2}
+.dpad button:nth-child(3){grid-column:3;grid-row:2}
+.dpad button:nth-child(4){grid-column:2;grid-row:3}
+button{font-family:var(--pix);font-size:12px;color:var(--fg);background:var(--btn);border:3px solid var(--line);border-radius:0;
+  touch-action:none;cursor:pointer}
+button.on,button:active{background:var(--btn-press)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.chop{width:96px;height:96px;border-radius:50%;background:var(--red);border-color:#881400;font-size:11px}
+.chop.on{background:#f83800}
+.acts{display:flex;align-items:center;gap:12px}
+.run{width:64px;height:64px;border-radius:50%}
+.run[aria-pressed="true"]{background:var(--gold);color:#000;border-color:#ac7c00}
+.side{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.opts{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+.opts input{accent-color:var(--gold);width:18px;height:18px}
+.help{width:100%;max-width:768px;font-size:13px;color:var(--dim);line-height:1.6;margin:0}
+kbd{font-family:var(--pix);font-size:9px;background:var(--panel);border:2px solid var(--line);padding:2px 5px;color:var(--fg)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<h1>VIKING DORP</h1>
+<div class="frame"><canvas id="game" width="256" height="176" aria-label="Speelveld: het vikingdorp"></canvas></div>
+<div class="controls">
+  <div class="dpad" aria-label="Lopen">
+    <button id="bu" data-k="up" aria-label="Omhoog">▲</button>
+    <button id="bl" data-k="left" aria-label="Links">◀</button>
+    <button id="br" data-k="right" aria-label="Rechts">▶</button>
+    <button id="bd" data-k="down" aria-label="Omlaag">▼</button>
+  </div>
+  <div class="side">
+    <label class="opts"><input type="checkbox" id="hitbox"> Hitboxen</label>
+    <label class="opts"><input type="checkbox" id="slow"> Slow-motion</label>
+    <div class="acts"><button id="brun" class="run" aria-pressed="false">REN</button><button id="bc" class="chop" data-k="chop">ACTIE</button></div>
+  </div>
+</div>
+<p class="help">Lopen met <kbd>←↑↓→</kbd> of <kbd>WASD</kbd> (twee tegelijk is schuin), sprinten met <kbd>SHIFT</kbd>. Met <kbd>SPATIE</kbd> (of ACTIE) praat je met de dorpelingen als je naast ze staat, en anders hak je. Hak hout voor de hoofdman, verdien goud, huur crew in bij het langhuis en koop eten bij de kraam. Je health zakt langzaam, dus vergeet niet te eten.</p>
+
+
+__SCRIPT__
