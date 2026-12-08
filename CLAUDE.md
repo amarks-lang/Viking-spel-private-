@@ -89,10 +89,14 @@ Deze figuren zijn nog statisch en hebben alleen een voorkant, zonder animaties.
 - Elke rij is een soort, in deze volgorde: **eik, berk, spar, den, lijsterbes, esdoorn, appel, jong boompje**.
 - Kolom 0 tot en met 3 zijn de bladstanden: vol, minder blad, weinig blad en kaal. Kolom 4 is de stronk.
 - Bij elke hak verliest de boom bladeren die naar beneden dwarrelen, in de kleuren van die soort. Bij de 4e hak valt hij om. Er is bewust **geen levensbalk**.
+- De sheet wordt gemaakt door `tools/bomen.py`. Elke boom bestaat uit een stam, takken en bladplukken. De takken zijn in alle bladstanden hetzelfde; per stand vallen er plukken weg, zodat je de takken steeds beter ziet.
+- Elke pluk krijgt licht van linksboven en een donkere rand waar hij voor een andere pluk hangt. Stammen hebben schorsgroeven en wortels.
+- Onder een staande boom tekent het spel zelf de schaduw. De stronk heeft zijn schaduw in het plaatje, met het zaagvlak en de jaarringen van bovenaf.
 
 ### Houtblokken — `assets/wereld/houtblokken_spritesheet.png`
 - Elk blok is **12×8 px**, met per boomsoort een rij in dezelfde volgorde als de bomen.
 - Het blok heeft de kleur van de stam waar het vandaan komt. De berk geeft een wit blok met zwarte vlekjes, en het jonge boompje een dun takje.
+- Het blok ligt in 2.5D: links het zaagvlak met jaarringen, rechts de schors met een takstompje. Ook gemaakt door `tools/bomen.py`.
 
 ### Zee — `assets/zee/`
 - `schip_spritesheet.png`: het vikingschip, elk frame **48×48 px**.
