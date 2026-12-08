@@ -106,6 +106,21 @@ Deze figuren zijn nog statisch en hebben alleen een voorkant, zonder animaties.
 - De assets worden gegenereerd door `tools/zee.py` (drakar, eiland, rots en ton) en `tools/zee_extra.py` (roeiboot en vijand), allebei met de helper `tools/pixel.py`.
 - `tools/boten.py` bevat zes scheepsontwerpen: drakar, knarr, snekkja, roeiboot, ravenschip en zeeslang. Gekozen is de **drakar**; de roeiboot dient als noodboot. De knarr en het ravenschip kunnen later als handels- of baasschip dienen.
 
+### Dorp — `assets/dorp/`
+Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is het midden van de deurdrempel (of de voorkant).
+
+| Bestand | Maat | Anker | Rol in het spel |
+|---|---|---|---|
+| `langhuis.png` | 88×69 | (43, 62) | Hoofdman: klusjes voor goud, crew inhuren |
+| `hut.png` | 48×55 | (23, 49) | Inwoners die klusjes geven |
+| `smidse.png` | 60×56 | (30, 47) | Speren en gereedschap |
+| `opslag.png` | 40×58 | (20, 52) | Voorraad hout en eten (op palen, met ladder) |
+| `kraam.png` | 44×42 | (21, 36) | Eten kopen voor health |
+
+- Deuren zijn 18 px hoog, zodat de speler (ongeveer 20 px) er net door past.
+- Het langhuis heeft een spanendak met drakenkoppen, de hut een strodak, de smidse een plankendak en de opslag een grasdak. De kraam heeft een rood-wit doek, net als het zeil.
+- Een scheepswerf komt bij de stap "boot in drie staten".
+
 ## Testveld varen — `testveld/varen.html`
 - Het testveld bestaat uit twee bronbestanden: de opmaak in `testveld/varen.src.html` en het spel in `testveld/varen.script.js`. Met `python3 tools/bouw_varen.py` worden ze samengevoegd en worden alle assets erin gebakken.
 - De wereld is 768×528 px en de camera volgt het schip. Rechtsonder staat een minikaart, waarop vijanden zwart zijn.
