@@ -59,9 +59,15 @@ Het speler-figuur is gebaseerd op de originele schets in `assets/concept/origine
 | 2 | Lopen naar rechts | stil | stap | stap |
 | 3 | Hakken (naar rechts) | uithalen | slaan | — |
 | 4 | Lopen naar links | stil | stap | stap |
+| 5 | Schuin rechts-onder | stil | stap L | stap R |
+| 6 | Schuin links-onder | stil | stap L | stap R |
+| 7 | Schuin rechts-boven | stil | stap | stap |
+| 8 | Schuin links-boven | stil | stap | stap |
 
 - De loopcyclus is frames `1, 0, 2, 0`, met 0,15 s per frame. Bij sprinten gaat de animatie 1,6 keer zo snel.
 - De **bijl zit altijd in de rechterhand**. Daarom is naar links lopen een eigen rij en geen spiegeling. Alleen het hakken naar links wordt nog gespiegeld.
+- Bij schuin lopen zit de bijl dichtbij (rechts-onder, rechts-boven) of achter het lijf (links-onder, links-boven).
+- De sheet wordt gemaakt door `tools/speler.py`: met de hand gepixelde lagen (benen, romp, armen, hoofd, bijl) die per frame worden samengesteld.
 - Bij de stapframes zakt het lijf 1 px, komt één voet van de grond en zwaaien de armen tegengesteld mee.
 
 ### Crew en NPC's — `assets/crew/`
@@ -138,7 +144,7 @@ Deze figuren zijn nog statisch en hebben alleen een voorkant, zonder animaties.
 ## Testveld lopen — `testveld/index.html`
 Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingebakken. Het veld is 256×176 px en wordt opgeschaald.
 
-- Je loopt met de pijltjes of WASD, sprint met Shift en hakt met de spatiebalk. Op touchscreens zijn er knoppen voor lopen, REN (aan/uit) en HAK.
+- Je loopt in 8 richtingen met de pijltjes of WASD (twee tegelijk is schuin), sprint met Shift en hakt met de spatiebalk. Op touchscreens is er een d-pad waarover je je duim kunt schuiven (ook schuin), en knoppen voor REN (aan/uit) en HAK.
 - Er staan 10 bomen van 8 soorten. Ze verliezen blad, vallen om, laten houtblokken vallen en groeien na 15 s terug.
 - Achter de speler verschijnen voetstapjes in het gras.
 - Door het veld loopt een **beek** met stromend water. Daarin:
