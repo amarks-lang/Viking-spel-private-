@@ -82,7 +82,9 @@ Elk figuur is 20×24 px en staat ook in `crew_spritesheet.png`, telkens 20 px br
 | `viking_schildmaagd.png` | Rode vlechten, zwaard en schild | Crew: allrounder |
 | `viking_runenmeester.png` | Paarse mantel, staf met runensteen | Healer of reparateur |
 
-Deze figuren zijn nog statisch en hebben alleen een voorkant, zonder animaties.
+- Ze worden gemaakt door `tools/crew.py`, in dezelfde stijl en met dezelfde lagen-aanpak als de speler (romp, benen en armen zijn gedeeld; hoofd en wapens per figuur).
+- `crew_lopen.png` (60×144) heeft per figuur een rij met de voorkant: stil, stap L, stap R. De loopcyclus is dezelfde als bij de speler.
+- Er is nog alleen een voorkant. Lopen in de andere richtingen volgt nog.
 
 ### Bomen — `assets/wereld/bomen_spritesheet.png`
 - Elk frame is **32×40 px**, met de voet van de stam op `(16, 38)`.
@@ -164,6 +166,6 @@ Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingeb
 ## Volgende stappen
 - De **boot**, in drie staten: in aanbouw, heel en kapot.
 - Iconen voor **hout, goud en eten**, plus een HUD met de drie balken.
-- Animaties voor de crew: lopen in vier richtingen.
+- Animaties voor de crew: lopen naar boven, links en rechts (de voorkant is er al).
 - Een eigen hak-animatie naar links, zodat de bijl ook daar in de rechterhand blijft.
 - Op zee: vijandelijke boten, steden om te plunderen, en de crew zichtbaar op het schip.
