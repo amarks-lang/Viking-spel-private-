@@ -65,11 +65,8 @@ const TESTVELDEN = [
   { titel:'Op zee', link:'testveld/varen.html', plaatje:'schip', kleur:'#0058f8',
     tekst:'Vaar met de drakar, vecht tegen vijandelijke schepen en verzamel goud en hout.',
     toetsen:'←/→ sturen · ↑/↓ zeil · Spatie gooien · R repareren' },
-  { titel:'Speler in acht richtingen', link:'testveld/speler_v2.html', plaatje:'speler2', kleur:'#58d854', tag:'NIEUW',
+  { titel:'Speler in acht richtingen', link:'testveld/index.html', plaatje:'speler1', kleur:'#58d854', tag:'NIEUW',
     tekst:'De nieuwe viking loopt ook schuin. Hak bomen om in het veld met de beek.',
-    toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken' },
-  { titel:'Lopen en hakken', link:'testveld/index.html', plaatje:'speler1', kleur:'#4cc44c',
-    tekst:'Het eerste testveld: de viking in vier richtingen, bomen en houtblokken.',
     toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken' },
 ];
 
@@ -77,7 +74,6 @@ const TESTVELDEN = [
 function laad(src){ const i=new Image(); i.src=src; return i; }
 const SHEETS = {
   speler1: laad('assets/speler/speler_spritesheet.png'),
-  speler2: laad('assets/site/speler_v2_preview.png'),
   schip:   laad('assets/zee/schip_spritesheet.png'),
   bomen:   laad('assets/wereld/bomen_spritesheet.png'),
 };
@@ -94,8 +90,7 @@ function loper(sheet, rijen){
   };
 }
 const TEKENAARS = {
-  speler1: loper('speler1', [0,2,1,4]),
-  speler2: loper('speler2', [0,5,2,6,1,7,4,8]),
+  speler1: loper('speler1', [0,5,2,6,1,7,4,8]),
   schip: (ctx, t) => {
     const s = SHEETS.schip; if(!s.complete || !s.naturalWidth) return;
     // golfjes
