@@ -145,16 +145,18 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
 Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - Bronbestanden: `testveld/wereld.src.html` (opmaak) en `testveld/wereld.script.js` (spel). `python3 tools/bouw_wereld.py` voegt ze samen en bakt de assets erin.
 - De wereld is **één groot eiland**: `LW×LH` = 1400×1040 px land met een rand zee van `ZEE=120` px eromheen, samen 1640×1280. Aron wilde het eiland groot. Het dorp (400×288) ligt in het midden, verschoven met `DX=(LW-400)/2+ZEE, DY=(LH-288)/2+ZEE`. Het beeld is 256×176.
-- **De kust** (`kust[]`): een grillige ellips met strand, een schuimrand, ondiep water en diepe zee. In het ondiepe kun je waden (langzamer, je zakt weg), de diepe zee houdt je tegen. Wolven komen niet in het water.
+- **De kust** (`kust[]`): elke keer een andere, grillige vorm (vervormde ruis, met schiereilanden, baaien en soms een lagune), met strand, een schuimrand, ondiep water en diepe zee. Rond het dorp is het altijd land; losse stukjes land worden zandbanken. Aron wil geen ronde eilanden. In het ondiepe kun je waden (langzamer, je zakt weg), de diepe zee houdt je tegen. Wolven komen niet in het water.
 - Het pad naar het zuiden loopt door tot een **steiger** op het strand, met de **drakar** aangemeerd ernaast. Uitvaren kan hier nog niet; daarvoor is er het testveld varen.
 - **Willekeurige bossen**: een zaadje bepaalt de wereld. `?seed=123` in de URL geeft steeds hetzelfde bos; de knop NIEUW BOS maakt een nieuw.
   - Bosdichtheid komt uit ruis (`dicht()`, drempel `BOSDREMPEL`), met open plekjes. Rond het dorp (`DORP`, een ellips) groeit geen bos.
   - Het bostype wisselt per streek: naaldbos (spar, den), loofbos of gemengd, met jonge boompjes aan de bosrand.
   - Een **beek** ontspringt in het noorden van het eiland en stroomt links of rechts van het dorp naar zee, met dezelfde watereffecten als het testveld lopen.
   - Rotsblokken liggen in rotsige stukken; in het bos zijn ze bemost.
+  - `PLEKKEN`: vier open plekken (straal 50) ver van het dorp, zonder bos, rotsen of wolvenholen. Die zijn voor later: **ruïnes en vijandige dorpen**. Met Hitboxen aan zie je ze als gele stippellijn.
 - **Steen**: 4 hakken per rotsblok. Bij de 2e hak valt er 1 steenblokje af en bij de 4e nog 2. Na 40 s ligt er een nieuw blok.
-- **De stad opbouwen**: de lijst `OPBOUW` bovenin het script bepaalt de volgorde en de prijs (hout, steen). Die volgorde is **voorlopig**; Aron kiest de echte.
-  - Alleen het eerstvolgende gebouw krijgt paaltjes en een bouwbord. Bij het bord druk je op actie; heb je genoeg, dan wordt het gebouw in 1,5 s opgetrokken.
+- **De stad opbouwen**: er is **geen vaste volgorde**; de speler kiest zelf wat hij bouwt (Aron wilde dat zo). De lijst `BOUWLIJST` bovenin het script geeft per gebouw de prijs (hout, steen) en hoeveel crew er extra kan slapen.
+  - Bij elk gebouw dat nog niet staat, staan paaltjes en een bouwbord met naam, prijs en "+2 CREW". Bij het bord druk je op actie; heb je genoeg, dan wordt het gebouw in 1,5 s opgetrokken.
+  - **Crew**: je begint met 0 crew en 0 plekken. Elke hut geeft +2 plekken (max nu 4). Zonder vrije plek wil niemand mee. In de HUD is de crew een rij vakjes, één per plek.
   - Dorpelingen horen bij een gebouw (`bij`) en verschijnen pas als dat gebouw er staat.
   - De optie "Gratis bouwen" is om snel te testen.
 - **Bomen komen niet terug**: een omgehakte boom blijft een stronk (Aron wilde dat zo). Rotsblokken komen wel terug.
