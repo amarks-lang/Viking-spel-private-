@@ -9,7 +9,7 @@ for k,p in [('__SPELER__','assets/speler/speler_spritesheet.png'),('__BOMEN__','
             ('__LANGHUIS__','assets/dorp/langhuis.png'),('__HUT__','assets/dorp/hut.png'),('__SMIDSE__','assets/dorp/smidse.png'),
             ('__OPSLAG__','assets/dorp/opslag.png'),('__KRAAM__','assets/dorp/kraam.png'),
             ('__STENEN__','assets/wereld/stenen_spritesheet.png'),('__STEENBLOK__','assets/wereld/steenblokken_spritesheet.png'),
-            ('__WOLF__','assets/bos/wolf_spritesheet.png')]:
+            ('__WOLF__','assets/bos/wolf_spritesheet.png'),('__SCHIP__','assets/zee/schip_spritesheet.png')]:
     js=js.replace(k,b(p))
 open(os.path.join(R,'testveld/wereld.html'),'w').write(html.replace('__SCRIPT__','<script>\n'+js+'\n</script>\n'))
 print('testveld/wereld.html geschreven')

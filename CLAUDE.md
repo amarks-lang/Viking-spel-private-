@@ -144,11 +144,13 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
 ## Testveld dorp en bos — `testveld/wereld.html`
 Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - Bronbestanden: `testveld/wereld.src.html` (opmaak) en `testveld/wereld.script.js` (spel). `python3 tools/bouw_wereld.py` voegt ze samen en bakt de assets erin.
-- De wereld is **800×600 px**; het dorp (400×288) ligt in het midden, verschoven met `DX=200, DY=156`. Het beeld is 256×176.
+- De wereld is **één groot eiland**: 800×600 px land met een rand zee van `ZEE=120` px eromheen, samen 1040×840. Het dorp (400×288) ligt in het midden, verschoven met `DX=200+ZEE, DY=156+ZEE`. Het beeld is 256×176.
+- **De kust** (`kust[]`): een grillige ellips met strand, een schuimrand, ondiep water en diepe zee. In het ondiepe kun je waden (langzamer, je zakt weg), de diepe zee houdt je tegen. Wolven komen niet in het water.
+- Het pad naar het zuiden loopt door tot een **steiger** op het strand, met de **drakar** aangemeerd ernaast. Uitvaren kan hier nog niet; daarvoor is er het testveld varen.
 - **Willekeurige bossen**: een zaadje bepaalt de wereld. `?seed=123` in de URL geeft steeds hetzelfde bos; de knop NIEUW BOS maakt een nieuw.
   - Bosdichtheid komt uit ruis (`dicht()`, drempel `BOSDREMPEL`), met open plekjes. Rond het dorp (`DORP`, een ellips) groeit geen bos.
   - Het bostype wisselt per streek: naaldbos (spar, den), loofbos of gemengd, met jonge boompjes aan de bosrand.
-  - Een **beek** kronkelt links of rechts van het dorp, met dezelfde watereffecten als het testveld lopen.
+  - Een **beek** ontspringt in het noorden van het eiland en stroomt links of rechts van het dorp naar zee, met dezelfde watereffecten als het testveld lopen.
   - Rotsblokken liggen in rotsige stukken; in het bos zijn ze bemost.
 - **Steen**: 4 hakken per rotsblok. Bij de 2e hak valt er 1 steenblokje af en bij de 4e nog 2. Na 40 s ligt er een nieuw blok.
 - **De stad opbouwen**: de lijst `OPBOUW` bovenin het script bepaalt de volgorde en de prijs (hout, steen). Die volgorde is **voorlopig**; Aron kiest de echte.
