@@ -233,7 +233,7 @@ Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingeb
 - **Schuin (3/4-aanzicht)**: de helm blijft recht boven het lijf en het hoofd houdt dezelfde ronde omtrek als de voor- of achterkant. Alleen het gezicht en de baard schuiven daarbinnen mee. Een verschoven hoofd, een bolling of een baardstrook langs de schouder vond Aron er raar uitzien.
 
 ## Mogelijke vijanden in het bos
-De wolf is gebouwd. Andere ideeën, nog niet gekozen: everzwijn (stormt recht op je af), beer (traag, veel health), bosrovers/vijandige vikingen, trollen, draugr (ondode vikingen, 's nachts), reuzenspinnen, raven (vallen aan vanuit de lucht) en een lindworm als baas.
+De wolf is gebouwd (met een zwarte roedelleider). Andere ideeën, nog niet gekozen: everzwijn (stormt op je af), beer (veel levens), bandiet of rover (steelt hout en steen), rivaliserende viking (schild en bijl), boogschutter (afstand), draugr (ondode, 's nachts bij grafheuvels), trol (mini-baas, gooit stenen), bosgeest of vættr (teleporteert), reuzenspin (web vertraagt), raven (zwermen) en een wolvenleider als baas diep in het bos.
 
 ## Volgende stappen
 - De **boot**, in drie staten: in aanbouw, heel en kapot.
