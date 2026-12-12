@@ -144,7 +144,7 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
 ## Testveld dorp en bos — `testveld/wereld.html`
 Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - Bronbestanden: `testveld/wereld.src.html` (opmaak) en `testveld/wereld.script.js` (spel). `python3 tools/bouw_wereld.py` voegt ze samen en bakt de assets erin.
-- De wereld is **één groot eiland**: 800×600 px land met een rand zee van `ZEE=120` px eromheen, samen 1040×840. Het dorp (400×288) ligt in het midden, verschoven met `DX=200+ZEE, DY=156+ZEE`. Het beeld is 256×176.
+- De wereld is **één groot eiland**: `LW×LH` = 1400×1040 px land met een rand zee van `ZEE=120` px eromheen, samen 1640×1280. Aron wilde het eiland groot. Het dorp (400×288) ligt in het midden, verschoven met `DX=(LW-400)/2+ZEE, DY=(LH-288)/2+ZEE`. Het beeld is 256×176.
 - **De kust** (`kust[]`): een grillige ellips met strand, een schuimrand, ondiep water en diepe zee. In het ondiepe kun je waden (langzamer, je zakt weg), de diepe zee houdt je tegen. Wolven komen niet in het water.
 - Het pad naar het zuiden loopt door tot een **steiger** op het strand, met de **drakar** aangemeerd ernaast. Uitvaren kan hier nog niet; daarvoor is er het testveld varen.
 - **Willekeurige bossen**: een zaadje bepaalt de wereld. `?seed=123` in de URL geeft steeds hetzelfde bos; de knop NIEUW BOS maakt een nieuw.
@@ -157,14 +157,15 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
   - Alleen het eerstvolgende gebouw krijgt paaltjes en een bouwbord. Bij het bord druk je op actie; heb je genoeg, dan wordt het gebouw in 1,5 s opgetrokken.
   - Dorpelingen horen bij een gebouw (`bij`) en verschijnen pas als dat gebouw er staat.
   - De optie "Gratis bouwen" is om snel te testen.
-- **Wolven**: drie holen diep in het bos, elk met een roedel van 2 of 3 wolven (één zwarte leider).
+- **Bomen komen niet terug**: een omgehakte boom blijft een stronk (Aron wilde dat zo). Rotsblokken komen wel terug.
+- **Wolven**: vijf holen diep in het bos, elk met een roedel van 2 of 3 wolven (één zwarte leider).
   - Ze zwerven rond het hol en huilen af en toe. Kom je binnen 100 px, dan huilt de roedel en begint de jacht.
   - Ze omsingelen je en springen één voor één (6 schade). Daarna nemen ze even afstand.
   - Jachtsnelheid is 62: sneller dan lopen (48), langzamer dan sprinten (86). In het dorp (`veilig()`) en in de beek komen ze niet.
   - 3 bijlslagen en de wolf is verslagen. Na 30 s komt hij terug bij het hol.
   - De waarden staan per type in `VIJAND`, zodat er later makkelijk andere vijanden bij kunnen.
 - Health 0 betekent flauwvallen: je wordt wakker bij het langhuis met 50 health.
-- HUD: hout, steen, goud, crew en health. Rechtsonder staat een minikaart (1 px = 16 px).
+- HUD: hout, steen, goud, crew en health. Rechtsonder staat een minikaart van ongeveer 64 px breed.
 
 - **Kaart (M) met fog of war**: net als op zee (zie hieronder), met een zicht van **80 px** rond de speler. Op de kaart: gras, bos, paden, de beek, bomen, rotsen en wolvenholen; gebouwen die al staan als huisje, het volgende bouwbord knippert, en wolven alleen als ze nu in zicht zijn. Ook de minikaart zit onder de mist. Knop KAART op touchscreens.
 
