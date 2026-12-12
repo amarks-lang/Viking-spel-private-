@@ -37,6 +37,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .opts input{accent-color:var(--gold);width:18px;height:18px}
 .help{width:100%;max-width:768px;font-size:13px;color:var(--dim);line-height:1.6;margin:0}
 kbd{font-family:var(--pix);font-size:9px;background:var(--panel);border:2px solid var(--line);padding:2px 5px;color:var(--fg)}
+.kaartknop{background:#503000;border-color:#ac7c00}.kaartknop.on{background:#ac7c00}
 button.klein{font-size:9px;padding:8px 10px}
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 </style>
@@ -55,10 +56,11 @@ button.klein{font-size:9px;padding:8px 10px}
     <label class="opts"><input type="checkbox" id="slow"> Slow-motion</label>
     <label class="opts"><input type="checkbox" id="gratis"> Gratis bouwen</label>
     <button id="nieuwbos" class="klein">NIEUW BOS</button>
+    <button id="bkaart" class="klein kaartknop" aria-label="Kaart openen of sluiten">KAART</button>
     <div class="acts"><button id="brun" class="run" aria-pressed="false">REN</button><button id="bc" class="chop" data-k="chop">ACTIE</button></div>
   </div>
 </div>
-<p class="help">Lopen met <kbd>←↑↓→</kbd> of <kbd>WASD</kbd> (twee tegelijk is schuin), sprinten met <kbd>SHIFT</kbd>. Met <kbd>SPATIE</kbd> (of ACTIE) praat je met dorpelingen, bouw je bij een bouwbord, en anders hak je: bomen geven <b>hout</b>, rotsblokken geven <b>steen</b>. Het dorp groeit stap voor stap: bij het volgende gebouw staat een bord met wat het kost. Rond het dorp liggen bossen die elke keer anders zijn (NIEUW BOS maakt een nieuwe). Pas op voor <b>wolven</b> in het bos: ze jagen in roedels, maar in het dorp ben je veilig en met sprinten ben je sneller. Na drie bijlslagen is een wolf verslagen. <span id="zaadje"></span></p>
+<p class="help">Lopen met <kbd>←↑↓→</kbd> of <kbd>WASD</kbd> (twee tegelijk is schuin), sprinten met <kbd>SHIFT</kbd>. Met <kbd>SPATIE</kbd> (of ACTIE) praat je met dorpelingen, bouw je bij een bouwbord, en anders hak je: bomen geven <b>hout</b>, rotsblokken geven <b>steen</b>. Het dorp groeit stap voor stap: bij het volgende gebouw staat een bord met wat het kost. Rond het dorp liggen bossen die elke keer anders zijn (NIEUW BOS maakt een nieuwe). Pas op voor <b>wolven</b> in het bos: ze jagen in roedels, maar in het dorp ben je veilig en met sprinten ben je sneller. Na drie bijlslagen is een wolf verslagen. <span id="zaadje"></span> Met <kbd>M</kbd> of KAART open je de <b>kaart</b>: alleen waar je al bent geweest is hij ingetekend (het spel staat stil zolang de kaart open is).</p>
 
 
 __SCRIPT__

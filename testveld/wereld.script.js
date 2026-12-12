@@ -254,12 +254,38 @@ function raakSpeler(dmg,bron){const p=player;stand.health=Math.max(0,stand.healt
 // ============================================================ INVOER (zelfde als het testveld lopen)
 const keys={};const map={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'chop',KeyJ:'chop',KeyE:'chop',ShiftLeft:'run',ShiftRight:'run'};
 let actieDruk=false;
-addEventListener('keydown',e=>{const k=map[e.code];if(k){if(k==='chop'&&!e.repeat)actieDruk=true;keys[k]=true;e.preventDefault();}});
+addEventListener('keydown',e=>{if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)kaartWissel();return;}if(kaart.open)return;const k=map[e.code];if(k){if(k==='chop'&&!e.repeat)actieDruk=true;keys[k]=true;e.preventDefault();}});
 addEventListener('keyup',e=>{const k=map[e.code];if(k){keys[k]=false;e.preventDefault();}});
 document.querySelectorAll('.acts button[data-k]').forEach(b=>{const k=b.dataset.k;
  const on=e=>{e.preventDefault();if(k==='chop')actieDruk=true;keys[k]=true;b.classList.add('on')},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('on')};
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+
+// ============================================================ KAART (M) MET FOG OF WAR
+// Je ziet op de kaart alleen wat je al hebt gezien. Code in testveld/kaart.js.
+const ZICHT=80;
+const kaart=maakKaart({ww:WW,wh:WH,w:W,h:H,tekenGrond(g,s){
+ const mw=Math.round(WW*s),mh=Math.round(WH*s),d=g.createImageData(mw,mh);
+ for(let py=0;py<mh;py++)for(let px=0;px<mw;px++){const x=(px+.5)/s,y=(py+.5)/s,X=Math.min(WW-1,x|0),Y=Math.min(WH-1,y|0);let c;
+  if(inWater(x,y))c=(px+py*3)%7?[0,88,248]:[60,188,252];
+  else if(bijWater(x,y,2))c=[252,224,168];
+  else if(padMask[Y*WW+X])c=[228,168,104];
+  else if(dicht(x,y)>BOSDREMPEL)c=[0,168,0];
+  else c=(px*7+py*13)%23===0?[184,248,24]:[88,216,84];
+  d.data.set([...c,255],(py*mw+px)*4);}
+ g.putImageData(d,0,0);
+ const R=Math.round;
+ for(const t of trees){const x=R(t.x*s),y=R(t.y*s);g.fillStyle='#005800';g.fillRect(x-1,y-2,2,2);g.fillStyle='#4cc44c';g.fillRect(x-1,y-2,1,1);}
+ for(const r of rocks){const x=R(r.x*s),y=R(r.y*s);g.fillStyle='#000';g.fillRect(x-1,y-1,3,3);g.fillStyle='#bcbcbc';g.fillRect(x-1,y-1,2,1);g.fillStyle='#7c7c7c';g.fillRect(x,y,1,1);}
+ for(const h of holen){const x=R(h.x*s),y=R(h.y*s);g.fillStyle='#000';g.fillRect(x-3,y-2,7,4);g.fillStyle='#8c5018';g.fillRect(x-2,y-1,5,2);g.fillStyle='#fcfcfc';g.fillRect(x-1,y-1,1,1);g.fillRect(x+1,y,1,1);}}});
+function kaartWissel(){kaart.wissel();for(const k in keys)keys[k]=false;document.getElementById('bkaart').classList.toggle('on',kaart.open);}
+document.getElementById('bkaart').addEventListener('click',e=>{e.preventDefault();kaartWissel();});
+const KDIR={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0],downright:[1,1],downleft:[-1,1],upright:[1,-1],upleft:[-1,-1]};
+function kaartTekenen(){const[dx,dy]=KDIR[player.dir]||[0,1];kaart.teken(ctx,{x:player.x,y:player.y,dx,dy,extra(g,s,ox,oy){const R=Math.round;
+ for(const b of gebouwen)if(b.klaar){const x=R(ox+b.x*s),y=R(oy+b.y*s);   // huisje: dak en muur
+  g.fillStyle='#000';g.fillRect(x-4,y-6,9,7);g.fillStyle='#d82800';g.fillRect(x-3,y-5,7,2);g.fillStyle='#f8b800';g.fillRect(x-3,y-3,7,3);g.fillStyle='#503000';g.fillRect(x,y-2,1,2);}
+ const v=volgende();if(v){const x=R(ox+v.g.x*s),y=R(oy+v.g.y*s);if(Math.floor(performance.now()/400)%2){g.fillStyle='#000';g.fillRect(x-3,y-4,7,5);g.fillStyle='#fcfcfc';g.fillRect(x-2,y-3,5,3);}}
+ for(const w of vijanden)if(w.dood===0&&w.weg<=0&&Math.hypot(w.x-player.x,w.y-player.y)<ZICHT){const x=R(ox+w.x*s),y=R(oy+w.y*s);g.fillStyle='#000';g.fillRect(x-2,y-2,5,4);g.fillStyle='#7c7c7c';g.fillRect(x-1,y-1,3,2);}}});}
 const pad=document.querySelector('.dpad'),$=id=>document.getElementById(id),padB={up:$('bu'),down:$('bd'),left:$('bl'),right:$('br')};let padId=null;
 function padSet(e){const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
  const st={up:false,down:false,left:false,right:false};
@@ -461,6 +487,7 @@ function hud(){ctx.font=FONT;ctx.textBaseline='top';
  const mw=mini.width,mh=mini.height,mx=W-mw-3,my=H-mh-3;
  if(!bericht){ctx.fillStyle='#000';ctx.fillRect(mx-1,my-1,mw+2,mh+2);ctx.drawImage(mini,mx,my);
   ctx.fillStyle='#f8b800';for(const g of gebouwen)if(g.klaar)ctx.fillRect(mx+Math.round(g.x/MS)-1,my+Math.round(g.y/MS)-2,2,2);
+  kaart.mist(ctx,mx,my,mw,mh);
   ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.strokeRect(mx+Math.round(camX/MS)+.5,my+Math.round(camY/MS)+.5,Math.round(W/MS),Math.round(H/MS));
   ctx.fillStyle='#d82800';ctx.fillRect(mx+Math.round(player.x/MS)-1,my+Math.round(player.y/MS)-1,2,2);}}
 function tekstvak(){if(!bericht)return;
@@ -521,4 +548,4 @@ function draw(){
   ctx.font=FONT;ctx.textAlign='center';ctx.fillStyle='#fcfcfc';ctx.fillText('FLAUWGEVALLEN...',W/2,H/2);ctx.textAlign='left';}
  hud();tekstvak();}
 
-let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;update(dt);draw();requestAnimationFrame(loop);}
+let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;if(!kaart.open)update(dt);kaart.ontdek(player.x,player.y,ZICHT);draw();if(kaart.open)kaartTekenen();requestAnimationFrame(loop);}
