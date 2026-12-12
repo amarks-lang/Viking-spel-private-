@@ -19,16 +19,16 @@ for(const k in IMG){img[k]=new Image();img[k].onload=()=>{if(++loaded===NIMG)req
 const FONT='8px "Press Start 2P", monospace',KLEIN='6px "Press Start 2P", monospace';
 
 // ============================================================ DE STAD OPBOUWEN
-// De volgorde waarin de stad wordt opgebouwd. VOORLOPIG: Aron kiest de echte volgorde en prijzen nog.
-// Verander de volgorde door regels te verschuiven. start:true = staat er al vanaf het begin.
-// Alleen het eerstvolgende gebouw in de lijst krijgt een bouwbord.
-const OPBOUW=[
- {id:'langhuis',start:true},
- {id:'hut1',  kosten:{hout:6}},
- {id:'kraam', kosten:{hout:8, steen:2}},
- {id:'opslag',kosten:{hout:10,steen:4}},
- {id:'smidse',kosten:{hout:8, steen:8}},
- {id:'hut2',  kosten:{hout:6, steen:3}},
+// Er is geen vaste volgorde: bij elk gebouw dat nog niet staat, staat een bouwbord en jij kiest wat je bouwt.
+// kosten = wat het kost, crew = hoeveel crewleden er extra kunnen slapen (je maximale crew).
+// start:true = staat er al vanaf het begin. Je begint met 0 crew en 0 plekken: bouw huizen om crew te kunnen inhuren.
+const BOUWLIJST=[
+ {id:'langhuis',start:true,crew:0},
+ {id:'hut1',  kosten:{hout:6},          crew:2},
+ {id:'hut2',  kosten:{hout:6, steen:3}, crew:2},
+ {id:'kraam', kosten:{hout:8, steen:2}, crew:0},
+ {id:'opslag',kosten:{hout:10,steen:4}, crew:0},
+ {id:'smidse',kosten:{hout:8, steen:8}, crew:0},
 ];
 const BOUWTIJD=1.5;   // seconden timmeren
 
@@ -39,11 +39,13 @@ const BOUW={langhuis:{a:[43,62],voet:[-36,37,30],naam:'Langhuis'},hut:{a:[23,49]
 const gebouwen=[
  {id:'langhuis',s:'langhuis',x:200,y:92},{id:'hut1',s:'hut',x:72,y:118},{id:'hut2',s:'hut',x:334,y:124},
  {id:'smidse',s:'smidse',x:322,y:214},{id:'opslag',s:'opslag',x:70,y:232},{id:'kraam',s:'kraam',x:196,y:196}]
- .map(g=>({...g,x:g.x+DX,y:g.y+DY,klaar:!!OPBOUW.find(o=>o.id===g.id&&o.start),bouw:0}));
+ .map(g=>({...g,...BOUWLIJST.find(o=>o.id===g.id),x:g.x+DX,y:g.y+DY,bouw:0})).map(g=>({...g,klaar:!!g.start}));
 const gebouw=id=>gebouwen.find(g=>g.id===id);
 const voet=g=>{const v=BOUW[g.s].voet;return{x:g.x+v[0],y:g.y-v[2],w:v[1]-v[0],h:v[2]};};
-const volgende=()=>{const o=OPBOUW.find(o=>!gebouw(o.id).klaar);return o?{...o,g:gebouw(o.id)}:null;};
+const bouwplaatsen=()=>gebouwen.filter(g=>!g.klaar&&g.bouw<=0);          // hier staat een bouwbord
+const maxCrew=()=>gebouwen.reduce((n,g)=>n+(g.klaar?g.crew||0:0),0);
 const bordPos=g=>({x:g.x+BOUW[g.s].voet[1]+6,y:g.y+4});
+const crewTekst=g=>g.crew?` (+${g.crew} crew)`:'';
 const kostTekst=k=>Object.entries(k||{}).map(([m,n])=>n+' '+m).join(', ')||'niets';
 
 // ============================================================ WILLEKEURIGE WERELD
@@ -64,14 +66,21 @@ const veilig=(x,y)=>dorpAfst(x,y)<0.8;                                      // h
 const BOSDREMPEL=0.5;
 const dicht=(x,y)=>fbm(x/95,y/95,ZAAD)+Math.min(0.15,(dorpAfst(x,y)-1)*0.25);
 
-// --- het eiland: een grillige ellips met strand, ondiep water (waden kan) en diepe zee (daar kun je niet in)
+// --- het eiland: een grillige vorm met schiereilanden en baaien, strand, ondiep water (waden kan) en diepe zee
 // kust[]: 0 diepe zee, 1 ondiep, 2 schuimrand, 3 strand, 4 land
 const ZDIEP=0,ONDIEP=1,SCHUIM=2,STRAND=3,LAND=4;
 const kust=new Uint8Array(WW*WH);
-{const cx=WW/2,cy=WH/2,rx=WW/2-40,ry=WH/2-40;
- for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){const dx=(x-cx)/rx,dy=(y-cy)/ry,a=Math.atan2(dy,dx),r=Math.hypot(dx,dy);
-  const f=0.82+0.16*fbm(Math.cos(a)*1.7+3,Math.sin(a)*1.7+3,ZAAD+11)+0.03*ruis(x/16,y/16,ZAAD+12);   // bochtige kustlijn
-  kust[y*WW+x]=r<f-0.035?LAND:r<f?STRAND:r<f+0.05?ONDIEP:ZDIEP;}
+{const cx=WW/2,cy=WH/2,rx=WW/2-30,ry=WH/2-30,T=0.22;
+ for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){const dx=(x-cx)/rx,dy=(y-cy)/ry,r=Math.hypot(dx,dy);
+  // hoogte: aflopend naar de rand, met grote en kleine ruis (schiereilanden, baaien) en altijd land rond het dorp
+  const wx=x+170*(ruis(x/260,y/260,ZAAD+21)-0.5),wy=y+170*(ruis(x/260+9,y/260,ZAAD+22)-0.5);   // vervormd: geen ronde vormen
+  const v=1.05-r*r*1.25+1.0*(fbm(wx/280,wy/280,ZAAD+11)-0.5)+0.28*(ruis(x/80,y/80,ZAAD+12)-0.5)+0.04*(ruis(x/14,y/14,ZAAD+13)-0.5)
+   +0.7*Math.max(0,1-dorpAfst(x,y)/1.7)-(r>0.97?(r-0.97)*8:0);
+  kust[y*WW+x]=v>T+0.03?LAND:v>T?STRAND:v>T-0.05?ONDIEP:ZDIEP;}
+ // losse stukjes land die niet aan het eiland vastzitten worden ondiepe zandbanken
+ const vast=new Uint8Array(WW*WH),st=[Math.round(DORP.y)*WW+Math.round(DORP.x)];vast[st[0]]=1;
+ while(st.length){const i=st.pop();for(const j of[i-1,i+1,i-WW,i+WW])if(j>=0&&j<WW*WH&&!vast[j]&&kust[j]>=STRAND){vast[j]=1;st.push(j);}}
+ for(let i=0;i<WW*WH;i++)if(kust[i]>=STRAND&&!vast[i])kust[i]=ONDIEP;
  for(let y=1;y<WH-1;y++)for(let x=1;x<WW-1;x++){const i=y*WW+x;
   if(kust[i]===ONDIEP&&(kust[i-1]>=STRAND||kust[i+1]>=STRAND||kust[i-WW]>=STRAND||kust[i+WW]>=STRAND||kust[i-2]>=STRAND||kust[i+2]>=STRAND))kust[i]=SCHUIM;}}
 const kustAt=(x,y)=>{x=Math.round(x);y=Math.round(y);return x<0||y<0||x>=WW||y>=WH?ZDIEP:kust[y*WW+x];};
@@ -135,9 +144,16 @@ for(let i=0;i<6000&&rocks.length<80;i++){
  if(fbm(x/80+90,y/80,ZAAD+5)<0.55&&rnd()>0.08)continue;
  if(trees.some(t=>Math.abs(t.x-x)<16&&Math.abs(t.y-y)<10)||rocks.some(r=>Math.hypot(r.x-x,r.y-y)<22))continue;
  rocks.push({x:Math.round(x),y:Math.round(y),soort:dicht(x,y)>BOSDREMPEL?1:0,hp:4,shake:0,leeg:0});}
+// open plekken voor later: ruïnes en vijandige dorpen. Hier groeit geen bos en ligt geen hol.
+const PLEKKEN=[];
+for(let i=0;i<4000&&PLEKKEN.length<4;i++){const x=60+rnd()*(WW-120),y=60+rnd()*(WH-120);
+ if(!binnen(x,y,70)||dorpAfst(x,y)<1.9||bijWater(x,y,40)||opPad(x,y,30)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<220)continue;
+ if(PLEKKEN.some(q=>Math.hypot(q.x-x,q.y-y)<340))continue;PLEKKEN.push({x:Math.round(x),y:Math.round(y),r:50});}
+for(const q of PLEKKEN){for(let i=trees.length-1;i>=0;i--)if(Math.hypot(trees[i].x-q.x,(trees[i].y-q.y)*1.3)<q.r)trees.splice(i,1);
+ for(let i=rocks.length-1;i>=0;i--)if(Math.hypot(rocks[i].x-q.x,rocks[i].y-q.y)<q.r)rocks.splice(i,1);}
 // wolvenholen: diep in het bos, ver van het dorp
 {const kand=[];for(let i=0;i<900;i++){const x=40+rnd()*(WW-80),y=50+rnd()*(WH-90);
-  if(!binnen(x,y,50)||dorpAfst(x,y)<1.5||bijWater(x,y,20)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<200)continue;kand.push({x,y,n:dicht(x,y)});}
+  if(!binnen(x,y,50)||dorpAfst(x,y)<1.5||bijWater(x,y,20)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<200||PLEKKEN.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+90))continue;kand.push({x,y,n:dicht(x,y)});}
  kand.sort((a,b)=>b.n-a.n);
  for(const k of kand){if(holen.length>=5)break;if(holen.some(h=>Math.hypot(h.x-k.x,h.y-k.y)<180))continue;holen.push(k);}
  // rond het hol een open plekje, zodat de wolven kunnen bewegen
@@ -207,19 +223,20 @@ let bericht=null;   // {naam, tekst, t, x, y}
 // de hoofdman geeft opdrachten (wolvenhuiden, ruïne vrijmaken, ...): zie OPDRACHTEN in testveld/avontuur.js
 function hoofdman(){return opdrachtHoofdman();}
 function huur(n){
+ if(stand.crew>=maxCrew())return `Ik wil wel mee, maar waar moet ik slapen? Bouw eerst een hut, dan is er plek voor crew.`;
  if(stand.goud>=n.prijs){stand.goud-=n.prijs;stand.crew++;n.weg=true;zweef('+1 crew','#3cbcfc');return `Ik vaar met je mee! (-${n.prijs} goud)`;}
  return `Huur mij in voor ${n.prijs} goud. Dan vaar ik met je mee.`;}
 function kraam(){
  if(stand.health>=100)return 'Je zit vol! Kom terug als je honger hebt.';
  if(stand.goud>=5){stand.goud-=5;stand.health=Math.min(100,stand.health+25);zweef('+25 health','#f87858');return 'Hier, verse vis en brood. Eet smakelijk! (-5 goud)';}
- return 'Eten kost 5 goud. Hak hout voor de hoofdman, dan verdien je goud.';}
+ return 'Eten kost 5 goud. Doe een opdracht voor de hoofdman, of zoek buit in ruines en grotten.';}
 function zweef(t,c,x=player.x,y=player.y-26){floats.push({x,y,t:1.2,tekst:t,c});}
-function bouwen(v){
+function bouwen(g){const v={g,kosten:g.kosten};
  const gratis=document.getElementById('gratis').checked,k=v.kosten||{};
  const tekort=Object.entries(k).filter(([m,n])=>stand[m]<n);
- if(!gratis&&tekort.length)return {naam:'Bouwbord',tekst:`Hier komt een ${BOUW[v.g.s].naam.toLowerCase()}. Nodig: ${kostTekst(k)}. Je mist nog ${tekort.map(([m,n])=>(n-stand[m])+' '+m).join(' en ')}.`};
+ if(!gratis&&tekort.length)return {naam:'Bouwbord',tekst:`Hier kan een ${BOUW[v.g.s].naam.toLowerCase()} komen${crewTekst(g)}. Nodig: ${kostTekst(k)}. Je mist nog ${tekort.map(([m,n])=>(n-stand[m])+' '+m).join(' en ')}.`};
  if(!gratis)for(const[m,n]of Object.entries(k))stand[m]-=n;
- v.g.bouw=BOUWTIJD;return {naam:'Bouwbord',tekst:`Je bouwt een ${BOUW[v.g.s].naam.toLowerCase()}!`};}
+ v.g.bouw=BOUWTIJD;return {naam:'Bouwbord',tekst:`Je bouwt een ${BOUW[v.g.s].naam.toLowerCase()}!${g.crew?` Er is straks plek voor ${g.crew} crew meer.`:''}`};}
 
 // ============================================================ VIJANDEN
 // Elk vijandtype krijgt hier zijn eigen waarden. Nu alleen de wolf; meer types volgen later.
@@ -318,8 +335,8 @@ const KDIR={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0],downright:[1,1],downlef
 function kaartTekenen(){const[dx,dy]=KDIR[player.dir]||[0,1];kaart.teken(ctx,{x:scene?scene.x:player.x,y:scene?scene.y:player.y,dx,dy,extra(g,s,ox,oy){const R=Math.round;plekKaart(g,s,ox,oy);
  for(const b of gebouwen)if(b.klaar){const x=R(ox+b.x*s),y=R(oy+b.y*s);   // huisje: dak en muur
   g.fillStyle='#000';g.fillRect(x-4,y-6,9,7);g.fillStyle='#d82800';g.fillRect(x-3,y-5,7,2);g.fillStyle='#f8b800';g.fillRect(x-3,y-3,7,3);g.fillStyle='#503000';g.fillRect(x,y-2,1,2);}
- const v=volgende();if(v){const x=R(ox+v.g.x*s),y=R(oy+v.g.y*s);if(Math.floor(performance.now()/400)%2){g.fillStyle='#000';g.fillRect(x-3,y-4,7,5);g.fillStyle='#fcfcfc';g.fillRect(x-2,y-3,5,3);}}
- for(const w of vijanden)if(!scene&&w.grot<0&&w.dood===0&&w.weg<=0&&zichtbaar(w)&&Math.hypot(w.x-player.x,w.y-player.y)<ZICHT){const x=R(ox+w.x*s),y=R(oy+w.y*s);g.fillStyle='#000';g.fillRect(x-2,y-2,5,4);g.fillStyle='#7c7c7c';g.fillRect(x-1,y-1,3,2);}}});}
+ if(Math.floor(performance.now()/400)%2)for(const b of bouwplaatsen()){const x=R(ox+b.x*s),y=R(oy+b.y*s);g.fillStyle='#000';g.fillRect(x-3,y-4,7,5);g.fillStyle='#fcfcfc';g.fillRect(x-2,y-3,5,3);}
+ for(const w of vijanden)if(!scene&&w.grot<0&&w.dood===0&&zichtbaar(w)&&w.weg<=0&&Math.hypot(w.x-player.x,w.y-player.y)<ZICHT){const x=R(ox+w.x*s),y=R(oy+w.y*s);g.fillStyle='#000';g.fillRect(x-2,y-2,5,4);g.fillStyle='#7c7c7c';g.fillRect(x-1,y-1,3,2);}}});}
 const pad=document.querySelector('.dpad'),$=id=>document.getElementById(id),padB={up:$('bu'),down:$('bd'),left:$('bl'),right:$('br')};let padId=null;
 function padSet(e){const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
  const st={up:false,down:false,left:false,right:false};
@@ -341,10 +358,10 @@ const feet=(x,y)=>({x:x-5,y:y-3,w:10,h:4});
 const hits=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 const bordVoet=g=>{const b=bordPos(g);return{x:b.x-2,y:b.y-2,w:4,h:3};};
 const drakarVoet={x:DRAKAR.x-8,y:DRAKAR.y-22,w:16,h:30};
-function blocked(x,y){if(scene)return !grotVrij(scene,feet(x,y));if(x<8||x>WW-8||y<20||y>WH-2)return true;const f=feet(x,y);const v=volgende();
+function blocked(x,y){if(scene)return !grotVrij(scene,feet(x,y));if(x<8||x>WW-8||y<20||y>WH-2)return true;const f=feet(x,y);
  if(!opSteiger(x,y)&&(kustAt(x,y)===ZDIEP||kustAt(x-4,y)===ZDIEP||kustAt(x+4,y)===ZDIEP)||hits(f,drakarVoet))return true;
  return trees.some(t=>t.down===0&&Math.abs(t.x-x)<12&&hits(f,trunk(t)))||rocks.some(r=>r.hp>0&&hits(f,rotsVoet(r)))||
-  gebouwen.some(g=>g.klaar&&hits(f,voet(g)))||obstakels.some(o=>hits(f,o))||npcs.some(n=>npcHier(n)&&hits(f,npcVoet(n)))||(v&&hits(f,bordVoet(v.g)));}
+  gebouwen.some(g=>g.klaar&&hits(f,voet(g)))||obstakels.some(o=>hits(f,o))||npcs.some(n=>npcHier(n)&&hits(f,npcVoet(n)))||bouwplaatsen().some(g=>hits(f,bordVoet(g)));}
 
 // wat ligt er voor de bijl? bomen, rotsen en wolven
 function doelVoorBijl(){const p=player;let best=null,bd=1e9;
@@ -357,7 +374,7 @@ function doelVoorBijl(){const p=player;let best=null,bd=1e9;
 function nearestNpc(){let best=null,bd=22;
  for(const n of npcs){if(!npcHier(n))continue;const d=Math.hypot(n.x-player.x,(n.y-player.y)*1.4);if(d<bd){bd=d;best=n;}}return best;}
 function bijDrakar(){return Math.hypot(DRAKAR.x-player.x,(DRAKAR.y-12-player.y)*1.2)<26;}
-function bijBord(){const v=volgende();if(!v||v.g.bouw>0)return null;const b=bordPos(v.g);return Math.hypot(b.x-player.x,(b.y-player.y)*1.4)<20?v:null;}
+function bijBord(){let best=null,bd=20;for(const g of bouwplaatsen()){const b=bordPos(g),d=Math.hypot(b.x-player.x,(b.y-player.y)*1.4);if(d<bd){bd=d;best=g;}}return best;}
 
 function hak(){const p=player,d=doelVoorBijl();if(!d||Math.sign(d.o.x-p.x||p.face)!==p.face)return;const o=d.o;
  if(d.soort==='wolf'){raakVijand(o);return;}
@@ -483,8 +500,8 @@ function drawGebouw(g){const b=BOUW[g.s],im=img[g.s];const x=g.x-b.a[0],y=g.y-b.
  ctx.drawImage(im,x,y);
  if(g.s==='smidse'){const k=['#fcfc80','#f8d800','#f87800'][Math.floor(tijd*5+Math.sin(tijd*13)*2)%3+0|0]||'#f8d800';
   ctx.fillStyle=k;ctx.fillRect(x+13,y+31,4,1);ctx.fillRect(x+12+(Math.floor(tijd*7)%5),y+32,1,1);}}
-// een gebouw dat nog niet staat: alleen het eerstvolgende krijgt paaltjes en een bord; in aanbouw groeit het van onder naar boven
-function drawBouwplaats(g){const v=volgende();if(!v||v.g!==g)return;const r=voet(g);
+// een gebouw dat nog niet staat: paaltjes en een bord; in aanbouw groeit het van onder naar boven
+function drawBouwplaats(g){const r=voet(g);
  if(g.bouw>0){const b=BOUW[g.s],im=img[g.s],k=1-g.bouw/BOUWTIJD,h=Math.round(im.height*k);
   ctx.drawImage(im,0,im.height-h,im.width,h,g.x-b.a[0],g.y-b.a[1]+im.height-h,im.width,h);return;}
  ctx.fillStyle='rgba(80,48,0,.35)';ctx.fillRect(r.x,r.y,r.w,r.h);
@@ -542,7 +559,10 @@ function hud(){ctx.font=FONT;ctx.textBaseline='top';
  ctx.fillStyle='#000';ctx.fillRect(77,5,9,9);ctx.fillStyle='#ac7c00';ctx.fillRect(78,6,7,7);ctx.fillStyle='#f8b800';ctx.fillRect(78,6,6,6);ctx.fillStyle='#fce0a8';ctx.fillRect(79,7,2,2);
  ctx.fillStyle='#f8b800';ctx.fillText(''+stand.goud,88,6);
  ctx.font=KLEIN;
- balk(150,6,'CR',stand.crew,4,'#3cbcfc');
+ // crew: één vakje per slaapplek, gevuld als er iemand is ingehuurd
+ ctx.fillStyle='#fff';ctx.fillText('CR',150,6);const mc=maxCrew();
+ if(mc===0){ctx.fillStyle='#7c7c7c';ctx.fillText('0',166,6);}
+ for(let i=0;i<mc;i++){const x=164+i*7;ctx.fillStyle='#000';ctx.fillRect(x,5,6,9);ctx.fillStyle=i<stand.crew?'#3cbcfc':'#383838';ctx.fillRect(x+1,6,4,7);if(i<stand.crew){ctx.fillStyle='#fcfcfc';ctx.fillRect(x+1,6,4,1);}}
  balk(200,6,'HP',stand.health,100,stand.health<25&&Math.floor(tijd*4)%2?'#fcfcfc':'#d82800');
  hudAvontuur();
  ctx.font=FONT;
@@ -566,7 +586,7 @@ function wolkje(x,y){x=Math.round(x);y=Math.round(y+Math.sin(tijd*6));
  ctx.fillStyle='#fcfcfc';ctx.fillRect(x-1,y+5,2,2);ctx.fillStyle='#000';ctx.fillRect(x-2,y+6,1,1);}
 function hint(){if(bericht)return;const n=nearestNpc();if(n){wolkje(n.x,n.y-28);return;}
  const k=bijKist();if(k){wolkje(k.x,k.y-20);return;}
- const v=bijBord();if(v){const b=bordPos(v.g);ctx.font=KLEIN;ctx.textAlign='center';const t=kostTekst(v.kosten).toUpperCase();
+ const v=bijBord();if(v){const b=bordPos(v);ctx.font=KLEIN;ctx.textAlign='center';const t=(BOUW[v.s].naam+': '+kostTekst(v.kosten)+(v.crew?' +'+v.crew+' CREW':'')).toUpperCase();
   const w=ctx.measureText(t).width+6;ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(Math.round(b.x-w/2),b.y-34,w,10);ctx.fillStyle='#fcfcfc';ctx.textBaseline='top';ctx.fillText(t,b.x,b.y-32);ctx.textAlign='left';}}
 
 let camX=0,camY=0;
@@ -588,7 +608,7 @@ function draw(){
  for(const t of trees)if(inBeeld(t.x,t.y))ents.push({y:t.y,d:()=>drawTree(t)});
  for(const r of rocks)if(inBeeld(r.x,r.y))ents.push({y:r.y,d:()=>drawRots(r)});
  for(const g of gebouwen)if(inBeeld(g.x,g.y,80))ents.push({y:g.klaar||g.bouw>0?g.y:g.y-40,d:()=>drawGebouw(g)});
- const v=volgende();if(v&&v.g.bouw<=0)ents.push({y:bordPos(v.g).y,d:()=>drawBord(v.g)});
+ for(const g of bouwplaatsen())if(inBeeld(g.x,g.y,80))ents.push({y:bordPos(g).y,d:()=>drawBord(g)});
  for(const n of npcs)if(npcHier(n)&&inBeeld(n.x,n.y))ents.push({y:n.y,d:()=>drawNpc(n)});
  for(const w of vijanden)if(hier(w)&&inBeeld(w.x,w.y))ents.push({y:w.y,d:()=>tekenVijand(w)});
  plekEnts(ents);
@@ -611,6 +631,7 @@ function draw(){
   ctx.strokeStyle='#f83800';for(const w of vijanden){if(w.weg>0||w.dood>0||!hier(w))continue;const r=wolfVoet(w.x,w.y);ctx.strokeRect(r.x+.5,r.y+.5,r.w,r.h);
    ctx.font=KLEIN;ctx.fillStyle='#fff';ctx.fillText(w.st,w.x-10,w.y-20);}
   for(const h of holen){ctx.beginPath();ctx.ellipse(h.x,h.y,VIJAND.wolf.zicht,VIJAND.wolf.zicht,0,0,7);ctx.stroke();}
+  ctx.strokeStyle='#f8b800';ctx.setLineDash([3,3]);for(const q of PLEKKEN){ctx.beginPath();ctx.ellipse(q.x,q.y,q.r,q.r*0.7,0,0,7);ctx.stroke();}ctx.setLineDash([]);
   const f=feet(player.x,player.y);ctx.strokeStyle='#0ff';ctx.strokeRect(f.x+.5,f.y+.5,f.w,f.h);}
  ctx.restore();
  nachtLaag();
