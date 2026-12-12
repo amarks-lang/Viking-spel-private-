@@ -65,10 +65,13 @@ const TESTVELDEN = [
   { titel:'Op zee', link:'testveld/varen.html', plaatje:'schip', kleur:'#0058f8',
     tekst:'Vaar met de drakar, vecht tegen vijandelijke schepen en verzamel goud en hout.',
     toetsen:'←/→ sturen · ↑/↓ zeil · Spatie gooien · R repareren' },
-  { titel:'Speler in acht richtingen', link:'testveld/index.html', plaatje:'speler1', kleur:'#58d854', tag:'NIEUW',
+  { titel:'Speler in acht richtingen', link:'testveld/index.html', plaatje:'speler1', kleur:'#58d854',
     tekst:'De nieuwe viking loopt ook schuin. Hak bomen om in het veld met de beek.',
     toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken' },
-  { titel:'Het dorp', link:'testveld/dorp.html', plaatje:'dorp', kleur:'#58d854', tag:'NIEUW',
+  { titel:'Dorp en bos', link:'testveld/wereld.html', plaatje:'wereld', kleur:'#00a800', tag:'NIEUW',
+    tekst:'Het dorp met elke keer andere bossen eromheen. Hak hout en steen, bouw de stad op en pas op voor wolven.',
+    toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie praten, bouwen of hakken' },
+  { titel:'Het dorp', link:'testveld/dorp.html', plaatje:'dorp', kleur:'#58d854',
     tekst:'Loop door het vikingdorp. Hak hout voor de hoofdman, huur crew in en koop eten bij de kraam.',
     toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie praten of hakken' },
 ];
@@ -81,6 +84,8 @@ const SHEETS = {
   bomen:   laad('assets/wereld/bomen_spritesheet.png'),
   hut:     laad('assets/dorp/hut.png'),
   kraam:   laad('assets/dorp/kraam.png'),
+  wolf:    laad('assets/bos/wolf_spritesheet.png'),
+  rots:    laad('assets/wereld/stenen_spritesheet.png'),
 };
 const LOOP = [1,0,2,0];
 
@@ -102,6 +107,17 @@ const TEKENAARS = {
     const x = 26 + ((t*14) % 26);                                       // de viking loopt over het pad
     ctx.drawImage(s, LOOP[Math.floor(t/0.15) % 4]*20, 2*24, 20, 24, x|0, 22, 20, 24);
     ctx.drawImage(SHEETS.kraam, 58, 6);
+  },
+  wereld: (ctx, t) => {
+    const s = SHEETS.speler1, w = SHEETS.wolf, r = SHEETS.rots;
+    if(![s, w, r, SHEETS.bomen].every(i => i.complete && i.naturalWidth)) return;
+    ctx.drawImage(SHEETS.bomen, 0, 80, 32, 40, -6, -2, 32, 40);        // spar
+    ctx.drawImage(SHEETS.bomen, 0, 0, 32, 40, 68, -4, 32, 40);         // eik
+    ctx.drawImage(r, 0, 20, 24, 20, 14, 28, 24, 20);                   // mossige kei
+    const kol = [1,0,2,0][Math.floor(t/0.12) % 4], x = 70 - ((t*22) % 40);
+    ctx.drawImage(w, kol*24, 0, 24, 20, x|0, 28, 24, 20);              // wolf
+    ctx.save(); ctx.translate(58, 0); ctx.scale(-1, 1);
+    ctx.drawImage(s, (Math.floor(t/0.4)%2)*20, 3*24, 20, 24, 0, 22, 20, 24); ctx.restore();   // viking hakt
   },
   speler1: loper('speler1', [0,5,2,6,1,7,4,8]),
   schip: (ctx, t) => {
