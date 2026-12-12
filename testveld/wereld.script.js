@@ -4,27 +4,29 @@
 const IMG={sheet:'data:image/png;base64,__SPELER__',tree:'data:image/png;base64,__BOMEN__',log:'data:image/png;base64,__BLOKKEN__',
  crew:'data:image/png;base64,__CREW__',langhuis:'data:image/png;base64,__LANGHUIS__',hut:'data:image/png;base64,__HUT__',
  smidse:'data:image/png;base64,__SMIDSE__',opslag:'data:image/png;base64,__OPSLAG__',kraam:'data:image/png;base64,__KRAAM__',
- rots:'data:image/png;base64,__STENEN__',steen:'data:image/png;base64,__STEENBLOK__',wolf:'data:image/png;base64,__WOLF__'};
+ rots:'data:image/png;base64,__STENEN__',steen:'data:image/png;base64,__STEENBLOK__',wolf:'data:image/png;base64,__WOLF__',
+ schip:'data:image/png;base64,__SCHIP__'};
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=cv.width,H=cv.height;            // beeld 256x176
-const WW=800,WH=600;                      // wereld, de camera volgt de speler
-const DX=200,DY=156;                      // het dorp (400x288) ligt in het midden
-const DORP={x:400,y:300,rx:240,ry:175};   // open plek rond het dorp: hier groeit geen bos
+// De wereld is één groot eiland: het land (LW x LH) met een rand zee van ZEE px eromheen.
+const LW=1400,LH=1040,ZEE=120,WW=LW+2*ZEE,WH=LH+2*ZEE;   // wereld, de camera volgt de speler
+const DX=(LW-400)/2+ZEE,DY=(LH-288)/2+ZEE;              // het dorp (400x288) ligt in het midden
+const DORP={x:LW/2+ZEE,y:LH/2+ZEE,rx:240,ry:175};   // open plek rond het dorp: hier groeit geen bos
 const img={};let loaded=0;const NIMG=Object.keys(IMG).length;
 for(const k in IMG){img[k]=new Image();img[k].onload=()=>{if(++loaded===NIMG)requestAnimationFrame(loop)};img[k].src=IMG[k];}
 const FONT='8px "Press Start 2P", monospace',KLEIN='6px "Press Start 2P", monospace';
 
 // ============================================================ DE STAD OPBOUWEN
-// De volgorde waarin de stad wordt opgebouwd. VOORLOPIG: Aron kiest de echte volgorde en prijzen nog.
-// Verander de volgorde door regels te verschuiven. start:true = staat er al vanaf het begin.
-// Alleen het eerstvolgende gebouw in de lijst krijgt een bouwbord.
-const OPBOUW=[
- {id:'langhuis',start:true},
- {id:'hut1',  kosten:{hout:6}},
- {id:'kraam', kosten:{hout:8, steen:2}},
- {id:'opslag',kosten:{hout:10,steen:4}},
- {id:'smidse',kosten:{hout:8, steen:8}},
- {id:'hut2',  kosten:{hout:6, steen:3}},
+// Er is geen vaste volgorde: bij elk gebouw dat nog niet staat, staat een bouwbord en jij kiest wat je bouwt.
+// kosten = wat het kost, crew = hoeveel crewleden er extra kunnen slapen (je maximale crew).
+// start:true = staat er al vanaf het begin. Je begint met 0 crew en 0 plekken: bouw huizen om crew te kunnen inhuren.
+const BOUWLIJST=[
+ {id:'langhuis',start:true,crew:0},
+ {id:'hut1',  kosten:{hout:6},          crew:2},
+ {id:'hut2',  kosten:{hout:6, steen:3}, crew:2},
+ {id:'kraam', kosten:{hout:8, steen:2}, crew:0},
+ {id:'opslag',kosten:{hout:10,steen:4}, crew:0},
+ {id:'smidse',kosten:{hout:8, steen:8}, crew:0},
 ];
 const BOUWTIJD=1.5;   // seconden timmeren
 
@@ -35,11 +37,13 @@ const BOUW={langhuis:{a:[43,62],voet:[-36,37,30],naam:'Langhuis'},hut:{a:[23,49]
 const gebouwen=[
  {id:'langhuis',s:'langhuis',x:200,y:92},{id:'hut1',s:'hut',x:72,y:118},{id:'hut2',s:'hut',x:334,y:124},
  {id:'smidse',s:'smidse',x:322,y:214},{id:'opslag',s:'opslag',x:70,y:232},{id:'kraam',s:'kraam',x:196,y:196}]
- .map(g=>({...g,x:g.x+DX,y:g.y+DY,klaar:!!OPBOUW.find(o=>o.id===g.id&&o.start),bouw:0}));
+ .map(g=>({...g,...BOUWLIJST.find(o=>o.id===g.id),x:g.x+DX,y:g.y+DY,bouw:0})).map(g=>({...g,klaar:!!g.start}));
 const gebouw=id=>gebouwen.find(g=>g.id===id);
 const voet=g=>{const v=BOUW[g.s].voet;return{x:g.x+v[0],y:g.y-v[2],w:v[1]-v[0],h:v[2]};};
-const volgende=()=>{const o=OPBOUW.find(o=>!gebouw(o.id).klaar);return o?{...o,g:gebouw(o.id)}:null;};
+const bouwplaatsen=()=>gebouwen.filter(g=>!g.klaar&&g.bouw<=0);          // hier staat een bouwbord
+const maxCrew=()=>gebouwen.reduce((n,g)=>n+(g.klaar?g.crew||0:0),0);
 const bordPos=g=>({x:g.x+BOUW[g.s].voet[1]+6,y:g.y+4});
+const crewTekst=g=>g.crew?` (+${g.crew} crew)`:'';
 const kostTekst=k=>Object.entries(k||{}).map(([m,n])=>n+' '+m).join(', ')||'niets';
 
 // ============================================================ WILLEKEURIGE WERELD
@@ -60,17 +64,48 @@ const veilig=(x,y)=>dorpAfst(x,y)<0.8;                                      // h
 const BOSDREMPEL=0.5;
 const dicht=(x,y)=>fbm(x/95,y/95,ZAAD)+Math.min(0.15,(dorpAfst(x,y)-1)*0.25);
 
-// --- beek: kronkelt van boven naar beneden, links of rechts van het dorp
-const beekX0=rnd()<0.5?80+rnd()*60:WW-80-rnd()*60,beekF=rnd()*6;
+// --- het eiland: een grillige vorm met schiereilanden en baaien, strand, ondiep water (waden kan) en diepe zee
+// kust[]: 0 diepe zee, 1 ondiep, 2 schuimrand, 3 strand, 4 land
+const ZDIEP=0,ONDIEP=1,SCHUIM=2,STRAND=3,LAND=4;
+const kust=new Uint8Array(WW*WH);
+{const cx=WW/2,cy=WH/2,rx=WW/2-30,ry=WH/2-30,T=0.22;
+ for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){const dx=(x-cx)/rx,dy=(y-cy)/ry,r=Math.hypot(dx,dy);
+  // hoogte: aflopend naar de rand, met grote en kleine ruis (schiereilanden, baaien) en altijd land rond het dorp
+  const wx=x+170*(ruis(x/260,y/260,ZAAD+21)-0.5),wy=y+170*(ruis(x/260+9,y/260,ZAAD+22)-0.5);   // vervormd: geen ronde vormen
+  const v=1.05-r*r*1.25+1.0*(fbm(wx/280,wy/280,ZAAD+11)-0.5)+0.28*(ruis(x/80,y/80,ZAAD+12)-0.5)+0.04*(ruis(x/14,y/14,ZAAD+13)-0.5)
+   +0.7*Math.max(0,1-dorpAfst(x,y)/1.7)-(r>0.97?(r-0.97)*8:0);
+  kust[y*WW+x]=v>T+0.03?LAND:v>T?STRAND:v>T-0.05?ONDIEP:ZDIEP;}
+ // losse stukjes land die niet aan het eiland vastzitten worden ondiepe zandbanken
+ const vast=new Uint8Array(WW*WH),st=[Math.round(DORP.y)*WW+Math.round(DORP.x)];vast[st[0]]=1;
+ while(st.length){const i=st.pop();for(const j of[i-1,i+1,i-WW,i+WW])if(j>=0&&j<WW*WH&&!vast[j]&&kust[j]>=STRAND){vast[j]=1;st.push(j);}}
+ for(let i=0;i<WW*WH;i++)if(kust[i]>=STRAND&&!vast[i])kust[i]=ONDIEP;
+ for(let y=1;y<WH-1;y++)for(let x=1;x<WW-1;x++){const i=y*WW+x;
+  if(kust[i]===ONDIEP&&(kust[i-1]>=STRAND||kust[i+1]>=STRAND||kust[i-WW]>=STRAND||kust[i+WW]>=STRAND||kust[i-2]>=STRAND||kust[i+2]>=STRAND))kust[i]=SCHUIM;}}
+const kustAt=(x,y)=>{x=Math.round(x);y=Math.round(y);return x<0||y<0||x>=WW||y>=WH?ZDIEP:kust[y*WW+x];};
+// binnenland: dit punt en de punten eromheen zijn land (geen strand of water)
+const binnen=(x,y,m)=>kustAt(x,y)===LAND&&kustAt(x-m,y)===LAND&&kustAt(x+m,y)===LAND&&kustAt(x,y-m*0.7)===LAND&&kustAt(x,y+m*0.7)===LAND;
+
+// --- beek: ontspringt in het noorden van het eiland en stroomt naar zee, links of rechts van het dorp
+const beekX0=rnd()<0.5?ZEE+LW*0.13+rnd()*LW*0.1:WW-ZEE-LW*0.13-rnd()*LW*0.1,beekF=rnd()*6;
 const cxAt=y=>beekX0+22*Math.sin(y/46+beekF)+9*Math.sin(y/17+beekF*2);
-const WL=[],WR=[];for(let y=0;y<WH;y++){const c=cxAt(y);WL[y]=Math.round(c-7+Math.sin(y*0.3));WR[y]=Math.round(c+7+Math.sin(y*0.37+1));}
-const inWater=(x,y)=>{y=Math.round(y);if(y<0||y>=WH)return false;return x>=WL[y]+1&&x<=WR[y]-1;};
+let BRON=0;while(BRON<WH-1&&!binnen(cxAt(BRON),BRON,30))BRON++;BRON+=30;   // de bron ligt een stuk landinwaarts
+const WL=[],WR=[];for(let y=0;y<WH;y++){const c=cxAt(y),b=y<BRON?-1:Math.min(1,(y-BRON)/24);   // bij de bron is de beek nog smal
+ WL[y]=b<0?-99:Math.round(c-2-5*b+Math.sin(y*0.3));WR[y]=b<0?-99:Math.round(c+2+5*b+Math.sin(y*0.37+1));}
+const inBeek=(x,y)=>{y=Math.round(y);if(y<0||y>=WH)return false;return kustAt(x,y)>=STRAND&&x>=WL[y]+1&&x<=WR[y]-1;};
+const inWater=(x,y)=>inBeek(x,y)||kustAt(x,y)<=SCHUIM;            // beek of zee (op zee waad je in het ondiepe)
 const bijWater=(x,y,m)=>{y=Math.round(Math.max(0,Math.min(WH-1,y)));return x>=WL[y]-m&&x<=WR[y]+m;};
+
+// --- steiger aan de zuidkust, onder het dorp: daar ligt de drakar
+const STEIGER=(()=>{const x=196+DX;let y=444+DY;while(y<WH-1&&kustAt(x,y)>=LAND)y++;const strand=y;while(y<WH-1&&kustAt(x,y)>=STRAND)y++;
+ return{x,strand,water:y,eind:y+30};})();
+const opSteiger=(x,y)=>Math.abs(x-STEIGER.x)<=6&&y>=STEIGER.water-6&&y<=STEIGER.eind;
+const DRAKAR={x:STEIGER.x+22,y:STEIGER.water+30};
 
 // --- paden (in dorp-coördinaten, daarna verschoven)
 const PADEN=[[[[200,90],[200,150],[150,156],[90,150],[72,124]],6],[[[200,150],[260,156],[318,146],[334,128]],6],[[[200,150],[200,200]],6],
  [[[226,160],[290,206],[322,218]],5],[[[150,156],[100,206],[72,236]],5],[[[200,200],[204,288],[210,380],[196,444]],6]]
  .map(([pts,r])=>[pts.map(([x,y])=>[x+DX,y+DY]),r]);
+PADEN[PADEN.length-1][0].push([STEIGER.x,STEIGER.strand+3]);   // het pad loopt door tot het strand
 const padMask=new Uint8Array(WW*WH);
 for(const[pts,r]of PADEN)for(let i=0;i<pts.length-1;i++){const[x0,y0]=pts[i],[x1,y1]=pts[i+1];const n=Math.max(Math.abs(x1-x0),Math.abs(y1-y0))+1;
  for(let k=0;k<=n;k++){const x=x0+(x1-x0)*k/n,y=y0+(y1-y0)*k/n,rr=r+Math.sin(x*0.3+y*0.2)*0.8;
@@ -90,7 +125,7 @@ const trees=[],rocks=[],holen=[];
 for(let gy=26;gy<WH;gy+=11)for(let gx=6;gx<WW;gx+=13){
  const x=Math.round(gx+(rnd()-0.5)*9),y=Math.round(gy+(rnd()-0.5)*7);
  if(x<10||x>WW-10||y>WH-4)continue;
- if(bijWater(x,y,10)||opPad(x,y,8)||opGebouwplek(x,y,12))continue;
+ if(!binnen(x,y,10)||bijWater(x,y,10)||opPad(x,y,8)||opGebouwplek(x,y,12))continue;
  if(fbm(x/28,y/28,ZAAD+9)<0.3)continue;          // open plekjes in het bos
  const n=dicht(x,y),da=dorpAfst(x,y);
  let ok=n>BOSDREMPEL&&da>1;
@@ -101,27 +136,38 @@ for(let gy=26;gy<WH;gy+=11)for(let gx=6;gx<WW;gx+=13){
  if(n<BOSDREMPEL+0.04&&rnd()<0.35)k=7;             // jonge boompjes aan de bosrand
  trees.push({x,y,k,hp:4,shake:0,down:0});}
 // rotsblokken: in rotsige stukken, in het bos met mos
-for(let i=0;i<400&&rocks.length<34;i++){
+for(let i=0;i<6000&&rocks.length<80;i++){
  const x=20+rnd()*(WW-40),y=30+rnd()*(WH-40);
- if(dorpAfst(x,y)<0.9||bijWater(x,y,12)||opPad(x,y,10))continue;
+ if(!binnen(x,y,14)||dorpAfst(x,y)<0.9||bijWater(x,y,12)||opPad(x,y,10))continue;
  if(fbm(x/80+90,y/80,ZAAD+5)<0.55&&rnd()>0.08)continue;
  if(trees.some(t=>Math.abs(t.x-x)<16&&Math.abs(t.y-y)<10)||rocks.some(r=>Math.hypot(r.x-x,r.y-y)<22))continue;
  rocks.push({x:Math.round(x),y:Math.round(y),soort:dicht(x,y)>BOSDREMPEL?1:0,hp:4,shake:0,leeg:0});}
+// open plekken voor later: ruïnes en vijandige dorpen. Hier groeit geen bos en ligt geen hol.
+const PLEKKEN=[];
+for(let i=0;i<4000&&PLEKKEN.length<4;i++){const x=60+rnd()*(WW-120),y=60+rnd()*(WH-120);
+ if(!binnen(x,y,70)||dorpAfst(x,y)<1.9||bijWater(x,y,40)||opPad(x,y,30)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<220)continue;
+ if(PLEKKEN.some(q=>Math.hypot(q.x-x,q.y-y)<340))continue;PLEKKEN.push({x:Math.round(x),y:Math.round(y),r:50});}
+for(const q of PLEKKEN){for(let i=trees.length-1;i>=0;i--)if(Math.hypot(trees[i].x-q.x,(trees[i].y-q.y)*1.3)<q.r)trees.splice(i,1);
+ for(let i=rocks.length-1;i>=0;i--)if(Math.hypot(rocks[i].x-q.x,rocks[i].y-q.y)<q.r)rocks.splice(i,1);}
 // wolvenholen: diep in het bos, ver van het dorp
-{const kand=[];for(let i=0;i<300;i++){const x=40+rnd()*(WW-80),y=50+rnd()*(WH-90);
-  if(dorpAfst(x,y)<1.5||bijWater(x,y,20))continue;kand.push({x,y,n:dicht(x,y)});}
+{const kand=[];for(let i=0;i<900;i++){const x=40+rnd()*(WW-80),y=50+rnd()*(WH-90);
+  if(!binnen(x,y,50)||dorpAfst(x,y)<1.5||bijWater(x,y,20)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<200||PLEKKEN.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+90))continue;kand.push({x,y,n:dicht(x,y)});}
  kand.sort((a,b)=>b.n-a.n);
- for(const k of kand){if(holen.length>=3)break;if(holen.some(h=>Math.hypot(h.x-k.x,h.y-k.y)<180))continue;holen.push(k);}
+ for(const k of kand){if(holen.length>=5)break;if(holen.some(h=>Math.hypot(h.x-k.x,h.y-k.y)<180))continue;holen.push(k);}
  // rond het hol een open plekje, zodat de wolven kunnen bewegen
  for(const h of holen)for(let i=trees.length-1;i>=0;i--)if(Math.hypot(trees[i].x-h.x,(trees[i].y-h.y)*1.3)<30)trees.splice(i,1);}
 
 // --- grond: gras, iets donkerder in het bos, zandpaden en de beek met oevers
 const grond=document.createElement('canvas');grond.width=WW;grond.height=WH;
-const MS=16;   // minikaart: 1 pixel = 16 wereldpixels
+const MS=Math.ceil(WW/64);   // minikaart: ongeveer 64 pixels breed
 const mini=document.createElement('canvas');mini.width=WW/MS;mini.height=WH/MS;
 (()=>{const g=grond.getContext('2d');const d=g.createImageData(WW,WH);
  for(let y=0;y<WH;y++)for(let x=0;x<WW;x++){const i=(y*WW+x)*4;let c;
-  if(padMask[y*WW+x]){const rand=[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const X=x+a,Y=y+b;return X<0||Y<0||X>=WW||Y>=WH||!padMask[Y*WW+X];});
+  const k=kust[y*WW+x];
+  if(k<=SCHUIM)c=k===ZDIEP?[0,88,248]:[60,188,252];                     // zee (wordt elke frame overgetekend)
+  else if(k===STRAND){const nat=kust[y*WW+x-1]<=SCHUIM||kust[y*WW+x+1]<=SCHUIM||kust[(y-1)*WW+x]<=SCHUIM||kust[(y+1)*WW+x]<=SCHUIM;
+   c=nat?[228,168,104]:(x*7+y*13)%19===0?[228,168,104]:(x*5+y*11)%31===0?[252,252,252]:[252,224,168];}   // zand, nat aan de waterlijn
+  else if(padMask[y*WW+x]){const rand=[[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>{const X=x+a,Y=y+b;return X<0||Y<0||X>=WW||Y>=WH||!padMask[Y*WW+X];});
    c=rand||(x*5+y*3)%11===0?[196,136,72]:[228,168,104];if(!rand&&(x*13+y*7)%29===0)c=[252,224,168];}
   else{const bos=((x&3)===0&&(y&3)===0)?dicht(x,y)>BOSDREMPEL:null;
    c=((x>>3)+(y>>3))%2?[88,216,84]:[76,200,76];if((x*7+y*13)%37===0)c=[0,168,0];if((x*11+y*5)%97===0)c=[184,248,24];
@@ -129,13 +175,13 @@ const mini=document.createElement('canvas');mini.width=WW/MS;mini.height=WH/MS;
   d.data.set([...c,255],i);}
  g.putImageData(d,0,0);
  // oevers van de beek
- for(let y=0;y<WH;y++){g.fillStyle='#ac7c00';g.fillRect(WL[y]-2,y,2,1);g.fillRect(WR[y]+1,y,2,1);
+ for(let y=BRON;y<WH;y++){if(kustAt(WL[y],y)<STRAND)continue;g.fillStyle='#ac7c00';g.fillRect(WL[y]-2,y,2,1);g.fillRect(WR[y]+1,y,2,1);
   g.fillStyle='#fce0a8';if(y%5!==0){g.fillRect(WL[y]-1,y,1,1);g.fillRect(WR[y]+1,y,1,1);}}
- for(let i=0;i<50;i++){const y=6+i*12+(i*7%5),left=i%2===0;if(y>=WH)break;const x=left?WL[y]-4:WR[y]+3;
+ for(let i=0;i<80;i++){const y=BRON+6+i*12+(i*7%5),left=i%2===0;if(y>=WH)break;const x=left?WL[y]-4:WR[y]+3;if(kustAt(x,y)!==LAND)continue;
   if(i%3===0){g.fillStyle='#000';g.fillRect(x-1,y-1,4,3);g.fillStyle='#bcbcbc';g.fillRect(x,y-1,2,2);g.fillStyle='#fcfcfc';g.fillRect(x,y-1,1,1);}
   else{g.fillStyle='#005800';g.fillRect(x,y-3,1,4);g.fillRect(x+2,y-4,1,5);g.fillStyle='#ac7c00';g.fillRect(x+2,y-5,1,2);}}
  // bloemetjes en steentjes in de wei
- for(let i=0;i<160;i++){const x=(rnd()*WW)|0,y=(rnd()*WH)|0;if(padMask[y*WW+x]||bijWater(x,y,4))continue;
+ for(let i=0;i<700;i++){const x=(rnd()*WW)|0,y=(rnd()*WH)|0;if(padMask[y*WW+x]||bijWater(x,y,4)||kust[y*WW+x]!==LAND)continue;
   if(i%5===0){g.fillStyle='#000';g.fillRect(x-1,y-1,4,3);g.fillStyle='#bcbcbc';g.fillRect(x,y-1,2,2);g.fillStyle='#fcfcfc';g.fillRect(x,y-1,1,1);}
   else{g.fillStyle=i%3?'#fcfcfc':'#f8b800';g.fillRect(x,y,1,1);g.fillRect(x+2,y+1,1,1);g.fillStyle='#00a800';g.fillRect(x,y+1,1,1);}}
  // de wolvenholen: aangestampte aarde met botjes
@@ -145,7 +191,7 @@ const mini=document.createElement('canvas');mini.width=WW/MS;mini.height=WH/MS;
  const m=mini.getContext('2d');m.drawImage(grond,0,0,WW/MS,WH/MS);
  m.fillStyle='#005800';for(const t of trees)m.fillRect((t.x/MS)|0,(t.y/MS-1)|0,1,1);
  m.fillStyle='#bcbcbc';for(const r of rocks)m.fillRect((r.x/MS)|0,(r.y/MS)|0,1,1);
- m.fillStyle='#3cbcfc';for(let y=0;y<WH;y+=MS)m.fillRect(Math.round((WL[y]+WR[y])/2/MS),y/MS,1,1);})();
+ m.fillStyle='#3cbcfc';for(let y=BRON;y<WH;y+=MS)if(kustAt(WL[y],y)>=STRAND)m.fillRect(Math.round((WL[y]+WR[y])/2/MS),y/MS,1,1);})();
 
 // ============================================================ DORPELINGEN
 // rij in crew_lopen.png: 0 hoofdman, 1 speervechter, 2 berserker, 3 schildmuur, 4 schildmaagd, 5 runenmeester
@@ -162,7 +208,7 @@ const npcHier=n=>!n.weg&&gebouw(n.bij).klaar;
 const npcVoet=n=>({x:n.x-5,y:n.y-3,w:10,h:4});
 
 // --- speler en spelstand
-const START={x:400,y:270};
+const START={x:DORP.x,y:DORP.y-30};
 const player={x:START.x,y:START.y,dir:'down',face:1,moving:false,t:0,chop:0,hit:false,hurt:0,flauw:0};
 const SPEED=48,SPRINT=1.8;
 const stand={hout:0,steen:0,goud:10,crew:0,health:70};
@@ -172,10 +218,10 @@ let bericht=null;   // {naam, tekst, t, x, y}
 
 function hoofdman(){
  if(stand.hout>=5){stand.hout-=5;stand.goud+=20;zweef('+20 goud','#f8b800');return 'Goed werk! Hier is 20 goud. Breng me straks nog eens 5 hout.';}
- const v=volgende();
- if(v)return `Ons dorp moet groeien: bij het bord staat een ${BOUW[v.g.s].naam.toLowerCase()} klaar om te bouwen (${kostTekst(v.kosten)}). Of breng me 5 hout voor 20 goud.`;
+ if(bouwplaatsen().length)return `Ons dorp moet groeien. Bij elke bouwplaats staat een bord: kies zelf wat je bouwt. In een hut kan crew slapen. Of breng me 5 hout voor 20 goud.`;
  return `Het dorp is af! Breng me 5 hout, dan krijg je 20 goud. (Je hebt ${stand.hout})`;}
 function huur(n){
+ if(stand.crew>=maxCrew())return `Ik wil wel mee, maar waar moet ik slapen? Bouw eerst een hut, dan is er plek voor crew.`;
  if(stand.goud>=n.prijs){stand.goud-=n.prijs;stand.crew++;n.weg=true;zweef('+1 crew','#3cbcfc');return `Ik vaar met je mee! (-${n.prijs} goud)`;}
  return `Huur mij in voor ${n.prijs} goud. Dan vaar ik met je mee.`;}
 function kraam(){
@@ -183,12 +229,12 @@ function kraam(){
  if(stand.goud>=5){stand.goud-=5;stand.health=Math.min(100,stand.health+25);zweef('+25 health','#f87858');return 'Hier, verse vis en brood. Eet smakelijk! (-5 goud)';}
  return 'Eten kost 5 goud. Hak hout voor de hoofdman, dan verdien je goud.';}
 function zweef(t,c,x=player.x,y=player.y-26){floats.push({x,y,t:1.2,tekst:t,c});}
-function bouwen(v){
+function bouwen(g){const v={g,kosten:g.kosten};
  const gratis=document.getElementById('gratis').checked,k=v.kosten||{};
  const tekort=Object.entries(k).filter(([m,n])=>stand[m]<n);
- if(!gratis&&tekort.length)return {naam:'Bouwbord',tekst:`Hier komt een ${BOUW[v.g.s].naam.toLowerCase()}. Nodig: ${kostTekst(k)}. Je mist nog ${tekort.map(([m,n])=>(n-stand[m])+' '+m).join(' en ')}.`};
+ if(!gratis&&tekort.length)return {naam:'Bouwbord',tekst:`Hier kan een ${BOUW[v.g.s].naam.toLowerCase()} komen${crewTekst(g)}. Nodig: ${kostTekst(k)}. Je mist nog ${tekort.map(([m,n])=>(n-stand[m])+' '+m).join(' en ')}.`};
  if(!gratis)for(const[m,n]of Object.entries(k))stand[m]-=n;
- v.g.bouw=BOUWTIJD;return {naam:'Bouwbord',tekst:`Je bouwt een ${BOUW[v.g.s].naam.toLowerCase()}!`};}
+ v.g.bouw=BOUWTIJD;return {naam:'Bouwbord',tekst:`Je bouwt een ${BOUW[v.g.s].naam.toLowerCase()}!${g.crew?` Er is straks plek voor ${g.crew} crew meer.`:''}`};}
 
 // ============================================================ VIJANDEN
 // Elk vijandtype krijgt hier zijn eigen waarden. Nu alleen de wolf; meer types volgen later.
@@ -267,7 +313,11 @@ const ZICHT=80;
 const kaart=maakKaart({ww:WW,wh:WH,w:W,h:H,tekenGrond(g,s){
  const mw=Math.round(WW*s),mh=Math.round(WH*s),d=g.createImageData(mw,mh);
  for(let py=0;py<mh;py++)for(let px=0;px<mw;px++){const x=(px+.5)/s,y=(py+.5)/s,X=Math.min(WW-1,x|0),Y=Math.min(WH-1,y|0);let c;
-  if(inWater(x,y))c=(px+py*3)%7?[0,88,248]:[60,188,252];
+  const k=kustAt(x,y);
+  if(k===ZDIEP)c=(px*5+py*3)%11?[0,88,248]:[60,188,252];
+  else if(k<=SCHUIM)c=[60,188,252];
+  else if(k===STRAND)c=[252,224,168];
+  else if(inWater(x,y))c=(px+py*3)%7?[0,88,248]:[60,188,252];
   else if(bijWater(x,y,2))c=[252,224,168];
   else if(padMask[Y*WW+X])c=[228,168,104];
   else if(dicht(x,y)>BOSDREMPEL)c=[0,168,0];
@@ -284,7 +334,7 @@ const KDIR={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0],downright:[1,1],downlef
 function kaartTekenen(){const[dx,dy]=KDIR[player.dir]||[0,1];kaart.teken(ctx,{x:player.x,y:player.y,dx,dy,extra(g,s,ox,oy){const R=Math.round;
  for(const b of gebouwen)if(b.klaar){const x=R(ox+b.x*s),y=R(oy+b.y*s);   // huisje: dak en muur
   g.fillStyle='#000';g.fillRect(x-4,y-6,9,7);g.fillStyle='#d82800';g.fillRect(x-3,y-5,7,2);g.fillStyle='#f8b800';g.fillRect(x-3,y-3,7,3);g.fillStyle='#503000';g.fillRect(x,y-2,1,2);}
- const v=volgende();if(v){const x=R(ox+v.g.x*s),y=R(oy+v.g.y*s);if(Math.floor(performance.now()/400)%2){g.fillStyle='#000';g.fillRect(x-3,y-4,7,5);g.fillStyle='#fcfcfc';g.fillRect(x-2,y-3,5,3);}}
+ if(Math.floor(performance.now()/400)%2)for(const b of bouwplaatsen()){const x=R(ox+b.x*s),y=R(oy+b.y*s);g.fillStyle='#000';g.fillRect(x-3,y-4,7,5);g.fillStyle='#fcfcfc';g.fillRect(x-2,y-3,5,3);}
  for(const w of vijanden)if(w.dood===0&&w.weg<=0&&Math.hypot(w.x-player.x,w.y-player.y)<ZICHT){const x=R(ox+w.x*s),y=R(oy+w.y*s);g.fillStyle='#000';g.fillRect(x-2,y-2,5,4);g.fillStyle='#7c7c7c';g.fillRect(x-1,y-1,3,2);}}});}
 const pad=document.querySelector('.dpad'),$=id=>document.getElementById(id),padB={up:$('bu'),down:$('bd'),left:$('bl'),right:$('br')};let padId=null;
 function padSet(e){const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
@@ -306,9 +356,11 @@ const rotsVoet=r=>({x:r.x-9,y:r.y-5,w:18,h:6});
 const feet=(x,y)=>({x:x-5,y:y-3,w:10,h:4});
 const hits=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 const bordVoet=g=>{const b=bordPos(g);return{x:b.x-2,y:b.y-2,w:4,h:3};};
-function blocked(x,y){if(x<8||x>WW-8||y<20||y>WH-2)return true;const f=feet(x,y);const v=volgende();
+const drakarVoet={x:DRAKAR.x-8,y:DRAKAR.y-22,w:16,h:30};
+function blocked(x,y){if(x<8||x>WW-8||y<20||y>WH-2)return true;const f=feet(x,y);
+ if(!opSteiger(x,y)&&(kustAt(x,y)===ZDIEP||kustAt(x-4,y)===ZDIEP||kustAt(x+4,y)===ZDIEP)||hits(f,drakarVoet))return true;
  return trees.some(t=>t.down===0&&Math.abs(t.x-x)<12&&hits(f,trunk(t)))||rocks.some(r=>r.hp>0&&hits(f,rotsVoet(r)))||
-  gebouwen.some(g=>g.klaar&&hits(f,voet(g)))||npcs.some(n=>npcHier(n)&&hits(f,npcVoet(n)))||(v&&hits(f,bordVoet(v.g)));}
+  gebouwen.some(g=>g.klaar&&hits(f,voet(g)))||npcs.some(n=>npcHier(n)&&hits(f,npcVoet(n)))||bouwplaatsen().some(g=>hits(f,bordVoet(g)));}
 
 // wat ligt er voor de bijl? bomen, rotsen en wolven
 function doelVoorBijl(){const p=player;let best=null,bd=1e9;
@@ -319,7 +371,8 @@ function doelVoorBijl(){const p=player;let best=null,bd=1e9;
  return best;}
 function nearestNpc(){let best=null,bd=22;
  for(const n of npcs){if(!npcHier(n))continue;const d=Math.hypot(n.x-player.x,(n.y-player.y)*1.4);if(d<bd){bd=d;best=n;}}return best;}
-function bijBord(){const v=volgende();if(!v||v.g.bouw>0)return null;const b=bordPos(v.g);return Math.hypot(b.x-player.x,(b.y-player.y)*1.4)<20?v:null;}
+function bijDrakar(){return Math.hypot(DRAKAR.x-player.x,(DRAKAR.y-12-player.y)*1.2)<26;}
+function bijBord(){let best=null,bd=20;for(const g of bouwplaatsen()){const b=bordPos(g),d=Math.hypot(b.x-player.x,(b.y-player.y)*1.4);if(d<bd){bd=d;best=g;}}return best;}
 
 function hak(){const p=player,d=doelVoorBijl();if(!d||Math.sign(d.o.x-p.x||p.face)!==p.face)return;const o=d.o;
  if(d.soort==='wolf'){raakWolf(o);return;}
@@ -332,7 +385,8 @@ function hak(){const p=player,d=doelVoorBijl();if(!d||Math.sign(d.o.x-p.x||p.fac
  for(let i=0;i<4;i++)parts.push({x:o.x+(Math.random()*6-3),y:o.y-4-Math.random()*8,vx:(Math.random()*2-1)*40,vy:-Math.random()*50,life:0.5,c:'#fce0a8'});
  const nLeaves=o.hp>=1?[0,14,12,10][4-o.hp]||10:4;
  for(let i=0;i<nLeaves;i++)leaves.push({x:o.x+(Math.random()*26-13),y:o.y-36+Math.random()*20,gy:o.y-2+Math.random()*10,vx:(Math.random()*2-1)*6,vy:6+Math.random()*8,ph:Math.random()*6,life:4+Math.random()*2,c:LEAF[KINDS[o.k]][Math.random()*LEAF[KINDS[o.k]].length|0]});
- if(o.hp<=0){o.down=15;o.hp=4;for(let i=0;i<2;i++)logs.push({k:o.k,x:o.x+(i?10:-10)+Math.random()*4,y:o.y+4+Math.random()*6,z:8,vz:40,bob:Math.random()*6});}}
+ if(o.hp<=0){o.down=Infinity;o.hp=4;   // een omgehakte boom komt niet terug: de stronk blijft
+ for(let i=0;i<2;i++)logs.push({k:o.k,x:o.x+(i?10:-10)+Math.random()*4,y:o.y+4+Math.random()*6,z:8,vz:40,bob:Math.random()*6});}}
 
 // ============================================================ UPDATE
 function update(dt){
@@ -347,8 +401,9 @@ function update(dt){
  if(actie&&p.chop===0){const n=nearestNpc(),v=bijBord();
   if(n){bericht={naam:n.naam,tekst:n.praat(n),t:5,x:n.x,y:n.y};if(n.x!==p.x)p.face=n.x>p.x?1:-1;}
   else if(v){bericht={...bouwen(v),t:5,x:p.x,y:p.y};}
+  else if(bijDrakar()){bericht={naam:'Drakar',tekst:'Je drakar ligt klaar aan de steiger. Uitvaren kan nog niet vanaf hier: probeer het testveld Op zee.',t:5,x:p.x,y:p.y};}
   else{p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}}
- else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()){p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}
+ else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()){p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}
  if(p.chop>0){p.chop+=dt;if(p.chop>0.15&&!p.hit){p.hit=true;hak();}if(p.chop>0.38){p.chop=0;p.hit=false;}}
  let dx=0,dy=0;
  if(p.chop===0&&p.flauw===0){if(keys.left)dx--;if(keys.right)dx++;if(keys.up)dy--;if(keys.down)dy++;}
@@ -364,7 +419,7 @@ function update(dt){
    if(steps.length>80)steps.shift();}
  } else p.t=0;
  // water van de beek
- const was=p.inWater;p.inWater=inWater(p.x,p.y-1);
+ const was=p.inWater;p.inWater=inWater(p.x,p.y-1)&&!opSteiger(p.x,p.y);
  if(p.inWater&&!was){for(let i=0;i<10;i++)splash.push({x:p.x+(Math.random()*10-5),y:p.y-2,vx:(Math.random()*2-1)*40,vy:-30-Math.random()*50,life:0.5});ripples.push({x:p.x,y:p.y,r:2,life:1});}
  if(p.inWater){wetT=3;rippleT-=dt;if(rippleT<=0){rippleT=p.moving?(p.run?0.12:0.22):0.6;ripples.push({x:p.x,y:p.y,r:2,life:1});
    if(p.moving)for(let i=0;i<(p.run?4:2);i++)splash.push({x:p.x+(Math.random()*12-6),y:p.y-1,vx:(Math.random()*2-1)*25,vy:-20-Math.random()*(p.run?50:25),life:0.4});}}
@@ -386,13 +441,13 @@ function update(dt){
  // opgeraapte spullen: hout en steen
  for(let i=logs.length-1;i>=0;i--){const l=logs[i];if(l.z>0||l.vz>0){l.vz-=200*dt;l.z=Math.max(0,l.z+l.vz*dt);if(l.z===0&&l.vz<0)l.vz=0;}
   l.bob+=dt*4;
-  if(l.z===0&&l.steen===undefined&&inWater(l.x,l.y)){l.y+=10*dt;l.x+=(cxAt(l.y)-l.x)*dt*0.8;}   // hout drijft mee, steen zinkt
+  if(l.z===0&&l.steen===undefined&&inBeek(l.x,l.y)){l.y+=10*dt;l.x+=(cxAt(l.y)-l.x)*dt*0.8;}   // hout drijft mee, steen zinkt
   if(l.y>WH+10){logs.splice(i,1);continue;}
   if(l.z===0&&p.flauw===0&&Math.abs(l.x-p.x)<9&&Math.abs(l.y-p.y)<7){logs.splice(i,1);
    if(l.steen!==undefined){stand.steen++;floats.push({x:l.x,y:l.y-10,t:0.8,tekst:'+1',c:'#bcbcbc'});}
    else{stand.hout++;floats.push({x:l.x,y:l.y-10,t:0.8,tekst:'+1',c:'#fff'});}}}
  for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.vy+=160*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(q.life<=0)parts.splice(i,1);}
- for(const l of leaves){if(l.y>=l.gy&&inWater(l.x,l.y)){l.y+=10*dt;l.gy=l.y;}}
+ for(const l of leaves){if(l.y>=l.gy&&inBeek(l.x,l.y)){l.y+=10*dt;l.gy=l.y;}}
  for(let i=leaves.length-1;i>=0;i--){const l=leaves[i];l.ph+=dt*3;
   if(l.y<l.gy){l.y+=l.vy*dt;l.x+=l.vx*dt+Math.sin(l.ph)*14*dt;}l.life-=dt;if(l.life<=0)leaves.splice(i,1);}
  for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;floats[i].y-=14*dt;if(floats[i].t<=0)floats.splice(i,1);}
@@ -441,8 +496,8 @@ function drawGebouw(g){const b=BOUW[g.s],im=img[g.s];const x=g.x-b.a[0],y=g.y-b.
  ctx.drawImage(im,x,y);
  if(g.s==='smidse'){const k=['#fcfc80','#f8d800','#f87800'][Math.floor(tijd*5+Math.sin(tijd*13)*2)%3+0|0]||'#f8d800';
   ctx.fillStyle=k;ctx.fillRect(x+13,y+31,4,1);ctx.fillRect(x+12+(Math.floor(tijd*7)%5),y+32,1,1);}}
-// een gebouw dat nog niet staat: alleen het eerstvolgende krijgt paaltjes en een bord; in aanbouw groeit het van onder naar boven
-function drawBouwplaats(g){const v=volgende();if(!v||v.g!==g)return;const r=voet(g);
+// een gebouw dat nog niet staat: paaltjes en een bord; in aanbouw groeit het van onder naar boven
+function drawBouwplaats(g){const r=voet(g);
  if(g.bouw>0){const b=BOUW[g.s],im=img[g.s],k=1-g.bouw/BOUWTIJD,h=Math.round(im.height*k);
   ctx.drawImage(im,0,im.height-h,im.width,h,g.x-b.a[0],g.y-b.a[1]+im.height-h,im.width,h);return;}
  ctx.fillStyle='rgba(80,48,0,.35)';ctx.fillRect(r.x,r.y,r.w,r.h);
@@ -453,15 +508,35 @@ function drawBord(g){const b=bordPos(g),x=Math.round(b.x),y=Math.round(b.y);
  ctx.fillStyle='#000';ctx.fillRect(x-7,y-16,15,10);ctx.fillStyle='#c48848';ctx.fillRect(x-6,y-15,13,8);ctx.fillStyle='#e0b070';ctx.fillRect(x-6,y-15,13,1);
  ctx.fillStyle='#503000';ctx.fillRect(x-4,y-13,3,1);ctx.fillRect(x,y-13,4,1);ctx.fillRect(x-4,y-11,8,1);   // krabbels
  if(Math.floor(tijd*2)%2){ctx.fillStyle='#f8b800';ctx.fillRect(x-1,y-22,2,4);ctx.fillRect(x-1,y-17,2,1);}}   // !
+// de steiger: planken op palen, van het strand de zee in
+function drawSteiger(){const x=STEIGER.x,y0=STEIGER.water-8,y1=STEIGER.eind;
+ ctx.fillStyle='#000';ctx.fillRect(x-8,y0-1,17,y1-y0+3);
+ for(let y=y0;y<=y1;y+=3){ctx.fillStyle=(y/3)%2?'#c48848':'#a87850';ctx.fillRect(x-7,y,15,2);ctx.fillStyle='#e0b070';ctx.fillRect(x-7,y,15,1);ctx.fillStyle='#5c3008';ctx.fillRect(x-7,y+2,15,1);}
+ for(const py of[y0+6,y1-2])for(const px of[x-9,x+8]){ctx.fillStyle='#000';ctx.fillRect(px-1,py-4,4,8);ctx.fillStyle='#8c5018';ctx.fillRect(px,py-3,2,6);ctx.fillStyle='#c48848';ctx.fillRect(px,py-3,2,1);}}
+// de drakar ligt aangemeerd naast de steiger (gestreken zeil, boeg naar zee)
+function drawDrakar(){const bob=Math.sin(tijd*2.2)>0.6?1:0,x=Math.round(DRAKAR.x-24),y=Math.round(DRAKAR.y-32)+bob;
+ ctx.drawImage(img.schip,4*48,0,48,48,x,y,48,48);
+ ctx.strokeStyle='#503000';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(DRAKAR.x-6.5,DRAKAR.y-18.5+bob);ctx.lineTo(STEIGER.x+9.5,STEIGER.water-1.5);ctx.stroke();}
 function drawRook(){for(const q of rook){const a=Math.min(1,q.life)*0.85;ctx.globalAlpha=a;
  ctx.fillStyle='#7c7c7c';ctx.beginPath();ctx.arc(Math.round(q.x),Math.round(q.y),q.r+0.8,0,7);ctx.fill();
  ctx.fillStyle=q.life>1.4?'#fcfcfc':'#bcbcbc';ctx.beginPath();ctx.arc(Math.round(q.x),Math.round(q.y),q.r,0,7);ctx.fill();}ctx.globalAlpha=1;}
 
 // water: alleen het stuk dat in beeld is
 const water=document.createElement('canvas');water.width=W;water.height=H;const wctx=water.getContext('2d');const wimg=wctx.createImageData(W,H);
+const whash=(a,b)=>{let h=(a*374761393+b*668265263)|0;h=(h^(h>>>13))*1274126177|0;return(h^(h>>>16))>>>0;};
 function drawWater(){const d=wimg.data;d.fill(0);
- for(let sy=0;sy<H;sy++){const y=camY+sy;if(y<0||y>=WH)continue;const l=WL[y],r=WR[y];if(r<camX||l>camX+W-1)continue;
-  for(let x=Math.max(l,camX);x<=Math.min(r,camX+W-1);x++){const i=(sy*W+(x-camX))*4,edge=x===l||x===r,dist=Math.abs(x-(l+r)/2)/((r-l)/2);let c;
+ // zee: golfjes zoals op het testveld varen, schuim dat tegen het strand klotst
+ const fl=Math.floor(flowT*3),ox=flowT*6,oy=flowT*2;
+ for(let sy=0;sy<H;sy++){const y=camY+sy;if(y<0||y>=WH)continue;const rij=y*WW;
+  for(let sx=0;sx<W;sx++){const x=camX+sx,k=kust[rij+x];if(k>SCHUIM)continue;const i=(sy*W+sx)*4;let c0,c1,c2;
+   if(k===SCHUIM){const g=(Math.floor(flowT*2.5)+((x*3+y*5)>>3))%3;if(g===0){c0=252;c1=252;c2=252;}else{c0=164;c1=228;c2=252;}}
+   else{if(k===ONDIEP){c0=60;c1=188;c2=252;}else{c0=0;c1=88;c2=248;}
+    const gx=Math.floor(x-ox),gy=Math.floor(y-oy),cx=Math.floor(gx/16),cy=Math.floor(gy/10),lx=((gx%16)+16)%16,ly=((gy%10)+10)%10,h=whash(cx,cy),dxp=h%11,dyp=(h>>4)%8;
+    if(ly===dyp&&lx>=dxp&&lx<dxp+3){if(k===ZDIEP){c0=60;c1=188;c2=252;}else{c0=164;c1=228;c2=252;}if(((h>>8)+fl)%5===0&&lx===dxp+1){c0=164;c1=228;c2=252;}}
+    else if(ly===dyp+1&&lx>=dxp-1&&lx<dxp+4&&k===ZDIEP){c0=0;c1=0;c2=188;}}
+   d[i]=c0;d[i+1]=c1;d[i+2]=c2;d[i+3]=255;}}
+ for(let sy=0;sy<H;sy++){const y=camY+sy;if(y<BRON||y>=WH)continue;const l=WL[y],r=WR[y];if(r<camX||l>camX+W-1)continue;
+  for(let x=Math.max(l,camX);x<=Math.min(r,camX+W-1);x++){if(kust[y*WW+x]<STRAND)continue;const i=(sy*W+(x-camX))*4,edge=x===l||x===r,dist=Math.abs(x-(l+r)/2)/((r-l)/2);let c;
    if(edge)c=((x+y+Math.floor(flowT*6))%4<2)?[164,228,252]:[60,188,252];
    else{c=dist>0.7?[60,188,252]:[0,88,248];const v=Math.floor(y-flowT*22+((x*37)%11)*3);
     if(((v%14)+14)%14===0)c=[164,228,252];else if(((v%14)+14)%14===1&&dist<0.5)c=[60,188,252];}
@@ -480,7 +555,10 @@ function hud(){ctx.font=FONT;ctx.textBaseline='top';
  ctx.fillStyle='#000';ctx.fillRect(77,5,9,9);ctx.fillStyle='#ac7c00';ctx.fillRect(78,6,7,7);ctx.fillStyle='#f8b800';ctx.fillRect(78,6,6,6);ctx.fillStyle='#fce0a8';ctx.fillRect(79,7,2,2);
  ctx.fillStyle='#f8b800';ctx.fillText(''+stand.goud,88,6);
  ctx.font=KLEIN;
- balk(150,6,'CR',stand.crew,4,'#3cbcfc');
+ // crew: één vakje per slaapplek, gevuld als er iemand is ingehuurd
+ ctx.fillStyle='#fff';ctx.fillText('CR',150,6);const mc=maxCrew();
+ if(mc===0){ctx.fillStyle='#7c7c7c';ctx.fillText('0',166,6);}
+ for(let i=0;i<mc;i++){const x=164+i*7;ctx.fillStyle='#000';ctx.fillRect(x,5,6,9);ctx.fillStyle=i<stand.crew?'#3cbcfc':'#383838';ctx.fillRect(x+1,6,4,7);if(i<stand.crew){ctx.fillStyle='#fcfcfc';ctx.fillRect(x+1,6,4,1);}}
  balk(200,6,'HP',stand.health,100,stand.health<25&&Math.floor(tijd*4)%2?'#fcfcfc':'#d82800');
  ctx.font=FONT;
  // minikaart rechtsonder
@@ -502,7 +580,7 @@ function wolkje(x,y){x=Math.round(x);y=Math.round(y+Math.sin(tijd*6));
  ctx.fillStyle='#000';ctx.fillRect(x-2,y,1,1);ctx.fillRect(x,y,1,1);ctx.fillRect(x+2,y,1,1);
  ctx.fillStyle='#fcfcfc';ctx.fillRect(x-1,y+5,2,2);ctx.fillStyle='#000';ctx.fillRect(x-2,y+6,1,1);}
 function hint(){if(bericht)return;const n=nearestNpc();if(n){wolkje(n.x,n.y-28);return;}
- const v=bijBord();if(v){const b=bordPos(v.g);ctx.font=KLEIN;ctx.textAlign='center';const t=kostTekst(v.kosten).toUpperCase();
+ const v=bijBord();if(v){const b=bordPos(v);ctx.font=KLEIN;ctx.textAlign='center';const t=(BOUW[v.s].naam+': '+kostTekst(v.kosten)+(v.crew?' +'+v.crew+' CREW':'')).toUpperCase();
   const w=ctx.measureText(t).width+6;ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(Math.round(b.x-w/2),b.y-34,w,10);ctx.fillStyle='#fcfcfc';ctx.textBaseline='top';ctx.fillText(t,b.x,b.y-32);ctx.textAlign='left';}}
 
 let camX=0,camY=0;
@@ -516,10 +594,11 @@ function draw(){
  for(const st of steps){ctx.globalAlpha=Math.min(1,st.life/2)*(st.wet?0.8:0.55);ctx.fillStyle=st.wet?'#00583c':'#005800';if(st.v)ctx.fillRect(st.x-1,st.y,2,2);else ctx.fillRect(st.x-1,st.y,3,1);}ctx.globalAlpha=1;
  for(const f of leaves){if(f.y<f.gy)continue;ctx.globalAlpha=Math.min(1,f.life);ctx.fillStyle=f.c;ctx.fillRect(Math.round(f.x),Math.round(f.y),2,1);}ctx.globalAlpha=1;
  const ents=[];
+ if(inBeeld(STEIGER.x,STEIGER.eind,60)){drawSteiger();ents.push({y:DRAKAR.y,d:drawDrakar});}
  for(const t of trees)if(inBeeld(t.x,t.y))ents.push({y:t.y,d:()=>drawTree(t)});
  for(const r of rocks)if(inBeeld(r.x,r.y))ents.push({y:r.y,d:()=>drawRots(r)});
  for(const g of gebouwen)if(inBeeld(g.x,g.y,80))ents.push({y:g.klaar||g.bouw>0?g.y:g.y-40,d:()=>drawGebouw(g)});
- const v=volgende();if(v&&v.g.bouw<=0)ents.push({y:bordPos(v.g).y,d:()=>drawBord(v.g)});
+ for(const g of bouwplaatsen())if(inBeeld(g.x,g.y,80))ents.push({y:bordPos(g).y,d:()=>drawBord(g)});
  for(const n of npcs)if(npcHier(n)&&inBeeld(n.x,n.y))ents.push({y:n.y,d:()=>drawNpc(n)});
  for(const w of vijanden)if(inBeeld(w.x,w.y))ents.push({y:w.y,d:()=>drawWolf(w)});
  if(player.flauw===0)ents.push({y:player.y,d:drawPlayer});
@@ -542,6 +621,7 @@ function draw(){
   ctx.strokeStyle='#f83800';for(const w of vijanden){if(w.weg>0||w.dood>0)continue;const r=wolfVoet(w.x,w.y);ctx.strokeRect(r.x+.5,r.y+.5,r.w,r.h);
    ctx.font=KLEIN;ctx.fillStyle='#fff';ctx.fillText(w.st,w.x-10,w.y-20);}
   for(const h of holen){ctx.beginPath();ctx.ellipse(h.x,h.y,VIJAND.wolf.zicht,VIJAND.wolf.zicht,0,0,7);ctx.stroke();}
+  ctx.strokeStyle='#f8b800';ctx.setLineDash([3,3]);for(const q of PLEKKEN){ctx.beginPath();ctx.ellipse(q.x,q.y,q.r,q.r*0.7,0,0,7);ctx.stroke();}ctx.setLineDash([]);
   const f=feet(player.x,player.y);ctx.strokeStyle='#0ff';ctx.strokeRect(f.x+.5,f.y+.5,f.w,f.h);}
  ctx.restore();
  if(player.flauw>0){ctx.fillStyle=`rgba(0,0,0,${Math.min(1,(2.2-player.flauw)*1.5)})`;ctx.fillRect(0,0,W,H);

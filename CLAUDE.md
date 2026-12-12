@@ -144,25 +144,30 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
 ## Testveld dorp en bos — `testveld/wereld.html`
 Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - Bronbestanden: `testveld/wereld.src.html` (opmaak) en `testveld/wereld.script.js` (spel). `python3 tools/bouw_wereld.py` voegt ze samen en bakt de assets erin.
-- De wereld is **800×600 px**; het dorp (400×288) ligt in het midden, verschoven met `DX=200, DY=156`. Het beeld is 256×176.
+- De wereld is **één groot eiland**: `LW×LH` = 1400×1040 px land met een rand zee van `ZEE=120` px eromheen, samen 1640×1280. Aron wilde het eiland groot. Het dorp (400×288) ligt in het midden, verschoven met `DX=(LW-400)/2+ZEE, DY=(LH-288)/2+ZEE`. Het beeld is 256×176.
+- **De kust** (`kust[]`): elke keer een andere, grillige vorm (vervormde ruis, met schiereilanden, baaien en soms een lagune), met strand, een schuimrand, ondiep water en diepe zee. Rond het dorp is het altijd land; losse stukjes land worden zandbanken. Aron wil geen ronde eilanden. In het ondiepe kun je waden (langzamer, je zakt weg), de diepe zee houdt je tegen. Wolven komen niet in het water.
+- Het pad naar het zuiden loopt door tot een **steiger** op het strand, met de **drakar** aangemeerd ernaast. Uitvaren kan hier nog niet; daarvoor is er het testveld varen.
 - **Willekeurige bossen**: een zaadje bepaalt de wereld. `?seed=123` in de URL geeft steeds hetzelfde bos; de knop NIEUW BOS maakt een nieuw.
   - Bosdichtheid komt uit ruis (`dicht()`, drempel `BOSDREMPEL`), met open plekjes. Rond het dorp (`DORP`, een ellips) groeit geen bos.
   - Het bostype wisselt per streek: naaldbos (spar, den), loofbos of gemengd, met jonge boompjes aan de bosrand.
-  - Een **beek** kronkelt links of rechts van het dorp, met dezelfde watereffecten als het testveld lopen.
+  - Een **beek** ontspringt in het noorden van het eiland en stroomt links of rechts van het dorp naar zee, met dezelfde watereffecten als het testveld lopen.
   - Rotsblokken liggen in rotsige stukken; in het bos zijn ze bemost.
+  - `PLEKKEN`: vier open plekken (straal 50) ver van het dorp, zonder bos, rotsen of wolvenholen. Die zijn voor later: **ruïnes en vijandige dorpen**. Met Hitboxen aan zie je ze als gele stippellijn.
 - **Steen**: 4 hakken per rotsblok. Bij de 2e hak valt er 1 steenblokje af en bij de 4e nog 2. Na 40 s ligt er een nieuw blok.
-- **De stad opbouwen**: de lijst `OPBOUW` bovenin het script bepaalt de volgorde en de prijs (hout, steen). Die volgorde is **voorlopig**; Aron kiest de echte.
-  - Alleen het eerstvolgende gebouw krijgt paaltjes en een bouwbord. Bij het bord druk je op actie; heb je genoeg, dan wordt het gebouw in 1,5 s opgetrokken.
+- **De stad opbouwen**: er is **geen vaste volgorde**; de speler kiest zelf wat hij bouwt (Aron wilde dat zo). De lijst `BOUWLIJST` bovenin het script geeft per gebouw de prijs (hout, steen) en hoeveel crew er extra kan slapen.
+  - Bij elk gebouw dat nog niet staat, staan paaltjes en een bouwbord met naam, prijs en "+2 CREW". Bij het bord druk je op actie; heb je genoeg, dan wordt het gebouw in 1,5 s opgetrokken.
+  - **Crew**: je begint met 0 crew en 0 plekken. Elke hut geeft +2 plekken (max nu 4). Zonder vrije plek wil niemand mee. In de HUD is de crew een rij vakjes, één per plek.
   - Dorpelingen horen bij een gebouw (`bij`) en verschijnen pas als dat gebouw er staat.
   - De optie "Gratis bouwen" is om snel te testen.
-- **Wolven**: drie holen diep in het bos, elk met een roedel van 2 of 3 wolven (één zwarte leider).
+- **Bomen komen niet terug**: een omgehakte boom blijft een stronk (Aron wilde dat zo). Rotsblokken komen wel terug.
+- **Wolven**: vijf holen diep in het bos, elk met een roedel van 2 of 3 wolven (één zwarte leider).
   - Ze zwerven rond het hol en huilen af en toe. Kom je binnen 100 px, dan huilt de roedel en begint de jacht.
   - Ze omsingelen je en springen één voor één (6 schade). Daarna nemen ze even afstand.
   - Jachtsnelheid is 62: sneller dan lopen (48), langzamer dan sprinten (86). In het dorp (`veilig()`) en in de beek komen ze niet.
   - 3 bijlslagen en de wolf is verslagen. Na 30 s komt hij terug bij het hol.
   - De waarden staan per type in `VIJAND`, zodat er later makkelijk andere vijanden bij kunnen.
 - Health 0 betekent flauwvallen: je wordt wakker bij het langhuis met 50 health.
-- HUD: hout, steen, goud, crew en health. Rechtsonder staat een minikaart (1 px = 16 px).
+- HUD: hout, steen, goud, crew en health. Rechtsonder staat een minikaart van ongeveer 64 px breed.
 
 - **Kaart (M) met fog of war**: net als op zee (zie hieronder), met een zicht van **80 px** rond de speler. Op de kaart: gras, bos, paden, de beek, bomen, rotsen en wolvenholen; gebouwen die al staan als huisje, het volgende bouwbord knippert, en wolven alleen als ze nu in zicht zijn. Ook de minikaart zit onder de mist. Knop KAART op touchscreens.
 
