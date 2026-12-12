@@ -114,6 +114,14 @@ Elk figuur is 20×24 px en staat ook in `crew_spritesheet.png`, telkens 20 px br
 - De wolf kijkt naar rechts; naar links wordt gespiegeld, want hij heeft geen wapen.
 - Gemaakt door `tools/wolf.py`, met lagen (poten, staart, lijf, buik, kop, oor) via `tools/pixel.py`.
 
+### Overige vijanden en plekken — `assets/bos/`
+Gemaakt door `tools/vijanden.py` (met de lagen van `tools/crew.py` voor de mensen en `tools/pixel.py` voor de rest).
+- `vijanden_spritesheet.png`: elk vak **32×32**, voeten op `(16, 30)`, ankerpunt `x - 16, y - 30`. Rijen: zwijn, beer, rover, rivaal, boogschutter, draugr, trol, vaettr, spin, raaf, wolvenleider. Kolommen: 0 stil, 1 en 2 stappen, 3 aanval (raaf: 0/1 vliegen, 2 zitten, 3 duik). Geen schaduw: die tekent het spel.
+- Dieren (zwijn, beer, spin, raaf, wolvenleider) zijn in zijaanzicht naar rechts en worden gespiegeld. Mensen en wezens kijken naar voren zoals de crew en worden niet gespiegeld.
+- De wolvenleider is de wolf uit `tools/wolf.py` op 1,3× in zilverwit, met rode ogen en een litteken.
+- `plekken.png` + `plekken.json` (per stuk `[x, y, w, h, voet_x, voet_y]`): zuil, afgebroken zuil, muurstuk, grafheuvel, grotingang (64×46), palissadepaal, vaandel, vijandige hut (de hut, donker en verweerd) en kist dicht/open.
+- `buit.png`: vakjes van 12×10: pijl, steen, web, wolvenhuid, berenvacht, vlees, botje, runensteen.
+
 ### Zee — `assets/zee/`
 - `schip_spritesheet.png`: het vikingschip, elk frame **48×48 px**.
   - Er zijn **16 kolommen**. Dat zijn de richtingen in stappen van 22,5°: kolom 0 is naar rechts (oost), kolom 4 naar beneden, kolom 8 naar links en kolom 12 naar boven.
@@ -164,8 +172,20 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
   - Jachtsnelheid is 62: sneller dan lopen (48), langzamer dan sprinten (86). In het dorp (`veilig()`) en in de beek komen ze niet.
   - 3 bijlslagen en de wolf is verslagen. Na 30 s komt hij terug bij het hol.
   - De waarden staan per type in `VIJAND`, zodat er later makkelijk andere vijanden bij kunnen.
+- **Avontuur** (`testveld/avontuur.js`, door `tools/bouw_wereld.py` achter `wereld.script.js` geplakt): plekken, de andere vijanden, dag en nacht en de opdrachten. Plaatsing gaat alleen met `binnen()`/`kustAt()`, dus het werkt ook als het eiland een andere vorm krijgt.
+  - **Vijandige dorpen** (2): een palissade met een poort naar ons dorp, twee donkere hutten, een vaandel, 2 rivaliserende vikingen en 2 boogschutters. Alles verslagen = het dorp is vrij en de kist (80 goud) gaat open.
+  - **Ruïnes** (2, liefst in het bos): zuilen en muren rond een grafheuvel met runensteen, bewaakt door 3 draugr. Vrij = kist met 40 goud.
+  - **Grotten** (2, liefst in rotsige stukken): een ingang in een rotsheuvel. Loop je de opening in, dan sta je in de grot: een eigen kaartje (360×270) met gangen en zalen, donker met een fakkellicht om de speler. Naar beneden lopen = weer buiten. De trollengrot heeft de trol en 2 spinnen, de spinnengrot 5 spinnen en veel webben (web = langzamer lopen). In de verste zaal staat een kist.
+  - Kisten gaan pas open (ACTIE) als de plek vrij is. Vijanden in dorpen, ruïnes en grotten komen niet terug.
+  - **Vijanden**, waarden per type in `VIJAND` (hp = aantal bijlslagen). Gedrag: `vechter` (loopt op je af en slaat), `stormer` (stormt recht op je af en botst tegen bomen), `schutter` (houdt afstand en schiet), `vlieger` (zwermt en duikt), `geest` (teleporteert) en zonder gedrag de roedel van de wolf.
+    - Wolf: laat een **wolvenhuid** vallen. Wolvenleider (10 hp, zilverwit) in het hol het verst van het dorp: 2 huiden en 25 goud.
+    - Everzwijn (4 hp, stormt, vlees = +20 health), beer (9 hp, berenvacht en vlees), rover (steelt hout en steen en rent weg; versla hem en je krijgt alles terug), raven (zwermen van 4 in de wei), bosgeest/vaettr (alleen 's nachts, verdwijnt en duikt naast je op).
+    - Draugr in ruïnes, rivaal en boogschutter (pijlen) in vijandige dorpen, trol (20 hp, gooit stenen, slaat dichtbij) en reuzenspin (schiet web) in grotten.
+  - **Dag en nacht**: een dag duurt 210 s (`DAG`), met schemer en een nacht van 40 s waarin het beeld donkerblauw wordt. Rechtsboven een zon of maan.
+  - **Opdrachten** van de hoofdman (`OPDRACHTEN`), één tegelijk, het doel ligt vast zodra je hem krijgt: 3 wolvenhuiden (40 goud), ruïne vrijmaken (60), 2 berenvachten (70), vijandig dorp (100), trol (120), wolvenleider (150). Daarna kun je huiden blijven brengen (3 voor 30). De oude klus "5 hout voor 20 goud" is weg. De huidige opdracht staat onder de HUD.
+  - Op de kaart (M) en de minikaart: dorpen als rood vaandel, ruïnes als zuilen, grotten als grijze heuvel; vrij = goud streepje.
 - Health 0 betekent flauwvallen: je wordt wakker bij het langhuis met 50 health.
-- HUD: hout, steen, goud, crew en health. Rechtsonder staat een minikaart van ongeveer 64 px breed.
+- HUD: hout, steen, goud, crew en health, plus huiden en vachten als je die hebt. Rechtsonder staat een minikaart van ongeveer 64 px breed.
 
 - **Kaart (M) met fog of war**: net als op zee (zie hieronder), met een zicht van **80 px** rond de speler. Op de kaart: gras, bos, paden, de beek, bomen, rotsen en wolvenholen; gebouwen die al staan als huisje, het volgende bouwbord knippert, en wolven alleen als ze nu in zicht zijn. Ook de minikaart zit onder de mist. Knop KAART op touchscreens.
 
@@ -248,8 +268,8 @@ Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingeb
 - Vier varianten moeten echt verschillen in silhouet en karakter, niet alleen in kleur of formaat.
 - **Schuin (3/4-aanzicht)**: de helm blijft recht boven het lijf en het hoofd houdt dezelfde ronde omtrek als de voor- of achterkant. Alleen het gezicht en de baard schuiven daarbinnen mee. Een verschoven hoofd, een bolling of een baardstrook langs de schouder vond Aron er raar uitzien.
 
-## Mogelijke vijanden in het bos
-De wolf is gebouwd (met een zwarte roedelleider). Andere ideeën, nog niet gekozen: everzwijn (stormt op je af), beer (veel levens), bandiet of rover (steelt hout en steen), rivaliserende viking (schild en bijl), boogschutter (afstand), draugr (ondode, 's nachts bij grafheuvels), trol (mini-baas, gooit stenen), bosgeest of vættr (teleporteert), reuzenspin (web vertraagt), raven (zwermen) en een wolvenleider als baas diep in het bos.
+## Vijanden op het eiland
+Alle vijanden uit de lijst zijn gebouwd (zie Avontuur bij het testveld dorp en bos): wolf met zwarte roedelleider, wolvenleider (baas), everzwijn, beer, rover, rivaliserende viking, boogschutter, draugr, trol, bosgeest (vættr), reuzenspin en raven. De draugr bewaken nu de ruïnes (niet alleen 's nachts); de bosgeesten komen alleen 's nachts.
 
 ## Volgende stappen
 - De **boot**, in drie staten: in aanbouw, heel en kapot.
