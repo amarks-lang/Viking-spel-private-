@@ -21,16 +21,33 @@ const ship={x:330,y:320,a:-Math.PI/2,speed:0,sail:1,hull:100,hitCd:0,type:'draka
 let wood=30,gold=0,kills=0,t=0,windA=0.4,camX=0,camY=0,shake=0;
 const wake=[],parts=[],floats=[],proj=[],enemies=[];let wakeT=0;
 
+// --- kaart (M) met fog of war: je ziet alleen wat je al bezeild hebt
+const ZICHT=100;
+const kaart=maakKaart({ww:WW,wh:WH,w:W,h:H,tekenGrond(g,s){
+ g.fillStyle='#0058f8';g.fillRect(0,0,WW*s,WH*s);g.fillStyle='#3cbcfc';
+ for(let y=2;y<WH*s;y+=5)for(let x=(y*7)%9;x<WW*s;x+=9)g.fillRect(x,y,2,1);
+ const ell=(x,y,rx,ry,c)=>{g.fillStyle=c;g.beginPath();g.ellipse(x*s,y*s,rx,ry,0,0,7);g.fill();};
+ for(const t of islands){ell(t.x,t.y,36*s+3,22*s+3,'#a4e4fc');ell(t.x,t.y,36*s+1,22*s+1,'#000');ell(t.x,t.y,36*s,22*s,'#fcd8a8');ell(t.x,t.y,30*s,17*s,'#58d854');
+  ell(t.x+3,t.y+3,22*s,11*s,'#4cc44c');
+  for(const[dx,dy]of t.t){g.fillStyle='#000';g.fillRect(Math.round((t.x+dx)*s)-1,Math.round((t.y+dy)*s)-2,3,3);g.fillStyle='#00a800';g.fillRect(Math.round((t.x+dx)*s),Math.round((t.y+dy)*s)-1,1,1);}
+  const k=t.dock;g.fillStyle='#000';g.fillRect(Math.round(k.x1*s)-1,Math.round(k.y1*s)-1,3,3);g.fillStyle='#c88848';g.fillRect(Math.round(k.x1*s),Math.round(k.y1*s),1,1);}
+ for(const r of rocks){g.fillStyle='#000';g.fillRect(Math.round(r.x*s)-1,Math.round(r.y*s)-1,3,3);g.fillStyle='#bcbcbc';g.fillRect(Math.round(r.x*s)-1,Math.round(r.y*s)-1,2,1);g.fillStyle='#7c7c7c';g.fillRect(Math.round(r.x*s),Math.round(r.y*s),1,1);}}});
+function kaartWissel(){kaart.wissel();for(const k in keys)keys[k]=false;document.getElementById('bkaart').classList.toggle('on',kaart.open);}
+function kaartTekenen(){const[dx,dy]=dirv(ship.a);kaart.teken(ctx,{x:ship.x,y:ship.y,dx,dy,extra(g,s,ox,oy){
+ for(const b of loot)if(kaart.gezien(b.x,b.y)){g.fillStyle='#000';g.fillRect(Math.round(ox+b.x*s)-1,Math.round(oy+b.y*s)-1,3,3);g.fillStyle='#f8b800';g.fillRect(Math.round(ox+b.x*s),Math.round(oy+b.y*s),1,1);}
+ for(const e of enemies)if(e.sink===0&&Math.hypot(e.x-ship.x,e.y-ship.y)<ZICHT){g.fillStyle='#000';g.fillRect(Math.round(ox+e.x*s)-2,Math.round(oy+e.y*s)-2,5,4);g.fillStyle='#d82800';g.fillRect(Math.round(ox+e.x*s)-1,Math.round(oy+e.y*s)-1,3,2);}}});}
+
 // --- invoer
 const keys={};const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',KeyR:'repair',Space:'fire',KeyF:'fire'};
 function press(k){if(k==='up'&&ship.dock&&ship.dockT>=1){ship.dock=null;ship.undockCd=2;say(ship.x,ship.y-28,'LOS!','#fcfcfc',0.9);}
  if(ship.type!=='drakar')return;if(k==='up')ship.sail=Math.min(2,ship.sail+1);if(k==='down')ship.sail=Math.max(0,ship.sail-1);}
-addEventListener('keydown',e=>{const k=map[e.code];if(!k)return;e.preventDefault();if(!keys[k]&&(k==='up'||k==='down'))press(k);keys[k]=true;});
+addEventListener('keydown',e=>{if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)kaartWissel();return;}if(kaart.open)return;const k=map[e.code];if(!k)return;e.preventDefault();if(!keys[k]&&(k==='up'||k==='down'))press(k);keys[k]=true;});
 addEventListener('keyup',e=>{const k=map[e.code];if(k){keys[k]=false;e.preventDefault();}});
 document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k,tap=b.dataset.tap;
  const on=e=>{e.preventDefault();b.classList.add('on');if(tap)press(k);else keys[k]=true;},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('on')};
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+document.getElementById('bkaart').addEventListener('click',e=>{e.preventDefault();kaartWissel();});
 const hb=document.getElementById('hitbox'),slow=document.getElementById('slow');
 
 // --- helpers
@@ -271,7 +288,8 @@ function hud(){ctx.font='8px "Press Start 2P", monospace';ctx.textBaseline='top'
  ctx.fillStyle='#7c7c7c';for(const r of rocks)ctx.fillRect(Math.round(mx+r.x*sx),Math.round(my+r.y*sy),1,1);
  ctx.fillStyle='#f8b800';for(const b of loot)ctx.fillRect(Math.round(mx+b.x*sx),Math.round(my+b.y*sy),1,1);
  ctx.fillStyle='#000';for(const e of enemies)if(e.sink===0)ctx.fillRect(Math.round(mx+e.x*sx)-1,Math.round(my+e.y*sy)-1,3,2);
+ kaart.mist(ctx,mx,my,mw,mh);
  ctx.strokeStyle='#fff';ctx.strokeRect(Math.round(mx+camX*sx)+.5,Math.round(my+camY*sy)+.5,Math.round(W*sx),Math.round(H*sy));
  ctx.fillStyle='#d82800';ctx.fillRect(Math.round(mx+ship.x*sx)-1,Math.round(my+ship.y*sy)-1,2,2);}
 
-let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;update(dt);draw();requestAnimationFrame(loop);}
+let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;if(!kaart.open)update(dt);kaart.ontdek(ship.x,ship.y,ZICHT);draw();if(kaart.open)kaartTekenen();requestAnimationFrame(loop);}

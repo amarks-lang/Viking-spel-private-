@@ -162,6 +162,13 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
 - **Buit**: een gezonken vijand laat 2 tonnen goud en 3 planken achter. Elke plank is +2 hout.
 - Linksonder staat een teller voor het aantal gezonken vijanden.
 
+### Kaart (M) met fog of war
+- Met **M** of de knop KAART open je een perkamentkaart over het hele beeld; het spel staat dan stil. Nog een keer M sluit hem.
+- De kaart begint leeg (perkament met ruitjes). Alles binnen **100 px** van het schip wordt ontdekt, met een gerafelde NES-dither als rand. Rechtsboven staat hoeveel procent je hebt ontdekt.
+- Op de kaart: zee met golfjes, eilanden met strand, bomen en steiger, rotsen, tonnen die je al hebt gezien, en vijanden alleen als ze nu binnen zicht zijn. Je schip is een knipperende pijl in de vaarrichting.
+- Ook de minikaart rechtsonder is bedekt met mist tot je er bent geweest.
+- De code staat los in `testveld/kaart.js` (`maakKaart`), zodat de landwereld hem ook kan gebruiken; `tools/bouw_varen.py` plakt hem voor het spel.
+
 ### Overig
 - Tonnen met 5 tot 15 goud drijven op zee en komen na 8 s ergens anders terug.
 - Verder zijn er een kielzog voor speler en vijanden, boegspray bij hoge snelheid, golfjes die met de wind meedrijven en schuim rond eilanden en rotsen.
