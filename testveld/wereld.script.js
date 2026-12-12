@@ -1,12 +1,14 @@
 // Testveld dorp en bos: het vikingdorp in het midden, met willekeurig gegenereerde bossen eromheen.
 // Hak hout en steen, bouw de stad stap voor stap op, en pas op voor wolven in het bos.
+// Ruïnes, grotten, vijandige dorpen, de andere vijanden en de opdrachten staan in testveld/avontuur.js.
 // Bouwen: python3 tools/bouw_wereld.py
 const IMG={sheet:'data:image/png;base64,__SPELER__',tree:'data:image/png;base64,__BOMEN__',log:'data:image/png;base64,__BLOKKEN__',
  crew:'data:image/png;base64,__CREW__',langhuis:'data:image/png;base64,__LANGHUIS__',hut:'data:image/png;base64,__HUT__',
  smidse:'data:image/png;base64,__SMIDSE__',opslag:'data:image/png;base64,__OPSLAG__',kraam:'data:image/png;base64,__KRAAM__',
  rots:'data:image/png;base64,__STENEN__',steen:'data:image/png;base64,__STEENBLOK__',wolf:'data:image/png;base64,__WOLF__',
  romp:'data:image/png;base64,__ROMP__',zeil:'data:image/png;base64,__ZEIL__',mini:'data:image/png;base64,__MINI__',
- aanbouw:'data:image/png;base64,__AANBOUW__'};
+ aanbouw:'data:image/png;base64,__AANBOUW__',vijanden:'data:image/png;base64,__VIJANDEN__',
+ plekken:'data:image/png;base64,__PLEKKEN__',buit:'data:image/png;base64,__BUIT__'};
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=cv.width,H=cv.height;            // beeld 256x176
 // De wereld is één groot eiland: het land (LW x LH) met een rand zee van ZEE px eromheen.
@@ -210,7 +212,9 @@ const npcs=[
  {naam:'Schildmuur',rij:3,x:252,y:118,bij:'langhuis',praat:huur,prijs:20},
  {naam:'Schildmaagd',rij:4,x:222,y:200,bij:'kraam',praat:kraam},
  {naam:'Berserker',rij:2,x:296,y:226,bij:'smidse',praat:()=>'Ik smeed speren voor de drakar. En pas op in het bos: de wolven zijn brutaal deze winter.'},
- {naam:'Runenmeester',rij:5,x:96,y:132,bij:'hut1',praat:()=>['De runen zeggen: hak hout, verdien goud, eet goed.','Wolven jagen in roedels. Ren naar het dorp, daar komen ze niet.','Rotsblokken geven steen. Een goede bijl kan alles aan.'][Math.random()*3|0]},
+ {naam:'Runenmeester',rij:5,x:96,y:132,bij:'hut1',praat:()=>['De runen zeggen: hak hout, verdien goud, eet goed.','Wolven jagen in roedels. Ren naar het dorp, daar komen ze niet.','Rotsblokken geven steen. Een goede bijl kan alles aan.',
+  'Pas op voor de nacht: dan dwalen de bosgeesten rond. Ze verdwijnen en duiken opeens naast je op.','Een everzwijn stormt recht op je af. Stap opzij, dan knalt hij tegen een boom!','Rovers stelen je hout en steen. Versla ze voor ze wegrennen, dan krijg je alles terug.',
+  'In de grotten wonen spinnen. Hun web plakt: dan loop je heel langzaam.','Zwijnenvlees maakt je sterk. Raap het op en je health gaat omhoog.'][Math.random()*8|0]},
 ].map(n=>({...n,x:n.x+DX,y:n.y+DY}));
 const npcHier=n=>!n.weg&&gebouw(n.bij).klaar;
 const npcVoet=n=>({x:n.x-5,y:n.y-3,w:10,h:4});
@@ -224,10 +228,8 @@ const logs=[],parts=[],floats=[],leaves=[],steps=[],rook=[],ripples=[],splash=[]
 let stepDist=0,stepSide=1,rookT=0,tijd=0,flowT=0,rippleT=0,wetT=0,shake=0;
 let bericht=null;   // {naam, tekst, t, x, y}
 
-function hoofdman(){
- if(stand.hout>=5){stand.hout-=5;stand.goud+=20;zweef('+20 goud','#f8b800');return 'Goed werk! Hier is 20 goud. Breng me straks nog eens 5 hout.';}
- if(bouwplaatsen().length)return `Ons dorp moet groeien. Bij elke bouwplaats staat een bord: kies zelf wat je bouwt. In een hut kan crew slapen. Of breng me 5 hout voor 20 goud.`;
- return `Het dorp is af! Breng me 5 hout, dan krijg je 20 goud. (Je hebt ${stand.hout})`;}
+// de hoofdman geeft opdrachten (wolvenhuiden, ruïne vrijmaken, ...): zie OPDRACHTEN in testveld/avontuur.js
+function hoofdman(){return opdrachtHoofdman();}
 function huur(n){
  if(stand.crew>=maxCrew())return `Ik wil wel mee, maar waar moet ik slapen? Bouw eerst een hut, dan is er plek voor crew.`;
  if(stand.goud>=n.prijs){stand.goud-=n.prijs;stand.crew++;n.weg=true;zweef('+1 crew','#3cbcfc');return `Ik vaar met je mee! (-${n.prijs} goud)`;}
@@ -235,7 +237,7 @@ function huur(n){
 function kraam(){
  if(stand.health>=100)return 'Je zit vol! Kom terug als je honger hebt.';
  if(stand.goud>=5){stand.goud-=5;stand.health=Math.min(100,stand.health+25);zweef('+25 health','#f87858');return 'Hier, verse vis en brood. Eet smakelijk! (-5 goud)';}
- return 'Eten kost 5 goud. Hak hout voor de hoofdman, dan verdien je goud.';}
+ return 'Eten kost 5 goud. Doe een opdracht voor de hoofdman, of zoek buit in ruines en grotten.';}
 function zweef(t,c,x=player.x,y=player.y-26){floats.push({x,y,t:1.2,tekst:t,c});}
 function bouwen(g){const v={g,kosten:g.kosten};
  const gratis=document.getElementById('gratis').checked,k=v.kosten||{};
@@ -247,28 +249,27 @@ function bouwen(g){const v={g,kosten:g.kosten};
 // ============================================================ VIJANDEN
 // Elk vijandtype krijgt hier zijn eigen waarden. Nu alleen de wolf; meer types volgen later.
 const VIJAND={
- wolf:{hp:3,rust:18,jacht:62,sprong:150,schade:6,zicht:100,opgeven:170,terug:30,rij:()=>0},
-};
+ wolf:{hp:3,rust:18,jacht:62,sprong:150,schade:6,zicht:100,opgeven:170,terug:30},
+};   // de andere vijanden staan in testveld/avontuur.js
 const vijanden=[];
 function maakRoedel(h,hi){const n=2+(rnd()<0.5?1:0);
  for(let i=0;i<n;i++)vijanden.push({type:'wolf',hol:hi,x:h.x+(i-1)*12,y:h.y+4+(i%2)*6,rij:i===0?1:0,hp:VIJAND.wolf.hp,
   st:'rust',t:rnd()*2,face:rnd()<0.5?1:-1,anim:0,cd:0,flash:0,dood:0,weg:0,doel:null,hoek:i*2.1+rnd(),moving:false});}
 holen.forEach(maakRoedel);
 const wolfVoet=(x,y)=>({x:x-6,y:y-3,w:12,h:4});
-function wolfVrij(w,x,y){if(x<10||x>WW-10||y<24||y>WH-4||veilig(x,y)||inWater(x,y))return false;const f=wolfVoet(x,y);
- return !trees.some(t=>t.down===0&&hits(f,trunk(t)))&&!rocks.some(r=>r.hp>0&&hits(f,rotsVoet(r)));}
+function wolfVrij(w,x,y){return vrij(w,x,y);}   // vrij() staat in testveld/avontuur.js
 function wolfStap(w,dx,dy,sp,dt){const n=Math.hypot(dx,dy);if(n<0.01){w.moving=false;return;}
  dx/=n;dy/=n;const nx=w.x+dx*sp*dt,ny=w.y+dy*sp*dt;let ok=false;
  if(wolfVrij(w,nx,ny)){w.x=nx;w.y=ny;ok=true;}
  else if(wolfVrij(w,nx,w.y)){w.x=nx;ok=true;}else if(wolfVrij(w,w.x,ny)){w.y=ny;ok=true;}
  else{const zx=-dy*w.face,zy=dx*w.face;if(wolfVrij(w,w.x+zx*sp*dt,w.y+zy*sp*dt)){w.x+=zx*sp*dt;w.y+=zy*sp*dt;ok=true;}else w.face*=-1;} // om een boom heen
  w.moving=ok;if(Math.abs(dx)>0.2)w.face=Math.sign(dx);if(ok)w.anim+=dt*(sp/30);}
-function updateWolf(w,dt){const V=VIJAND.wolf,p=player;
+function updateWolf(w,dt){const V=VIJAND[w.type],p=player;
  if(w.weg>0){w.weg-=dt;if(w.weg<=0){const h=holen[w.hol];if(Math.hypot(p.x-h.x,p.y-h.y)>150){w.x=h.x;w.y=h.y+4;w.hp=V.hp;w.st='rust';w.dood=0;}else w.weg=3;}return;}
  if(w.dood>0){w.dood+=dt;if(w.dood>1.2){w.dood=0;w.weg=V.terug;}return;}
  w.flash=Math.max(0,w.flash-dt);w.t-=dt;w.cd-=dt;
  const dx=p.x-w.x,dy=p.y-w.y,dp=Math.hypot(dx,dy),h=holen[w.hol];
- const kanJagen=p.flauw===0&&!veilig(p.x,p.y);
+ const kanJagen=p.flauw===0&&!veilig(p.x,p.y)&&!scene;
  switch(w.st){
   case 'rust':
    if(kanJagen&&dp<V.zicht){for(const o of vijanden)if(o.hol===w.hol&&o.st==='rust'&&o.dood===0&&o.weg<=0){o.st='alarm';o.t=0.5+Math.random()*0.3;}break;}
@@ -299,7 +300,7 @@ function updateWolf(w,dt){const V=VIJAND.wolf,p=player;
 function raakWolf(w){if(w.dood>0||w.weg>0)return;w.hp--;w.flash=0.3;shake=0.1;
  const a=Math.atan2(w.y-player.y,w.x-player.x);for(let i=0;i<8;i++)if(wolfVrij(w,w.x+Math.cos(a)*1.5,w.y+Math.sin(a)*1.5)){w.x+=Math.cos(a)*1.5;w.y+=Math.sin(a)*1.5;}
  for(let i=0;i<6;i++)parts.push({x:w.x+(Math.random()*8-4),y:w.y-8,vx:(Math.random()*2-1)*40,vy:-Math.random()*40,life:0.4,c:i%2?'#bcbcbc':'#7c7c7c'});
- if(w.hp<=0){w.dood=0.001;w.st='dood';zweef('WOLF!','#fcfcfc',w.x,w.y-20);
+ if(w.hp<=0){sterf(w);
   for(const o of vijanden)if(o!==w&&o.hol===w.hol&&o.dood===0&&o.weg<=0&&(o.st==='jacht'||o.st==='alarm')&&Math.random()<0.5){o.st='terug';o.t=0;} // soms schrikt de roedel
  } else {w.st='afstand';w.t=0.45;}}
 function raakSpeler(dmg,bron){const p=player;stand.health=Math.max(0,stand.health-dmg);p.hurt=0.9;shake=0.25;zweef('-'+dmg,'#f83800');
@@ -339,11 +340,11 @@ const kaart=maakKaart({ww:WW,wh:WH,w:W,h:H,tekenGrond(g,s){
 function kaartWissel(){kaart.wissel();for(const k in keys)keys[k]=false;document.getElementById('bkaart').classList.toggle('on',kaart.open);}
 document.getElementById('bkaart').addEventListener('click',e=>{e.preventDefault();kaartWissel();});
 const KDIR={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0],downright:[1,1],downleft:[-1,1],upright:[1,-1],upleft:[-1,-1]};
-function kaartTekenen(){const[dx,dy]=KDIR[player.dir]||[0,1];kaart.teken(ctx,{x:player.x,y:player.y,dx,dy,extra(g,s,ox,oy){const R=Math.round;
+function kaartTekenen(){const[dx,dy]=KDIR[player.dir]||[0,1];kaart.teken(ctx,{x:scene?scene.x:player.x,y:scene?scene.y:player.y,dx,dy,extra(g,s,ox,oy){const R=Math.round;plekKaart(g,s,ox,oy);
  for(const b of gebouwen)if(b.klaar){const x=R(ox+b.x*s),y=R(oy+b.y*s);   // huisje: dak en muur
   g.fillStyle='#000';g.fillRect(x-4,y-6,9,7);g.fillStyle='#d82800';g.fillRect(x-3,y-5,7,2);g.fillStyle='#f8b800';g.fillRect(x-3,y-3,7,3);g.fillStyle='#503000';g.fillRect(x,y-2,1,2);}
  if(Math.floor(performance.now()/400)%2)for(const b of bouwplaatsen()){const x=R(ox+b.x*s),y=R(oy+b.y*s);g.fillStyle='#000';g.fillRect(x-3,y-4,7,5);g.fillStyle='#fcfcfc';g.fillRect(x-2,y-3,5,3);}
- for(const w of vijanden)if(w.dood===0&&w.weg<=0&&Math.hypot(w.x-player.x,w.y-player.y)<ZICHT){const x=R(ox+w.x*s),y=R(oy+w.y*s);g.fillStyle='#000';g.fillRect(x-2,y-2,5,4);g.fillStyle='#7c7c7c';g.fillRect(x-1,y-1,3,2);}}});}
+ for(const w of vijanden)if(!scene&&w.grot<0&&w.dood===0&&zichtbaar(w)&&w.weg<=0&&Math.hypot(w.x-player.x,w.y-player.y)<ZICHT){const x=R(ox+w.x*s),y=R(oy+w.y*s);g.fillStyle='#000';g.fillRect(x-2,y-2,5,4);g.fillStyle='#7c7c7c';g.fillRect(x-1,y-1,3,2);}}});}
 const pad=document.querySelector('.dpad'),$=id=>document.getElementById(id),padB={up:$('bu'),down:$('bd'),left:$('bl'),right:$('br')};let padId=null;
 function padSet(e){const r=pad.getBoundingClientRect(),x=e.clientX-r.left-r.width/2,y=e.clientY-r.top-r.height/2;
  const st={up:false,down:false,left:false,right:false};
@@ -366,17 +367,18 @@ const hits=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 const bordVoet=g=>{const b=bordPos(g);return{x:b.x-2,y:b.y-2,w:4,h:3};};
 const drakarVoet={x:DRAKAR.x-8,y:DRAKAR.y-22,w:16,h:30};
 const werfVoet={x:WERF.x-20,y:WERF.y-7,w:40,h:7};
-function blocked(x,y){if(x<8||x>WW-8||y<20||y>WH-2)return true;const f=feet(x,y);
+function blocked(x,y){if(scene)return !grotVrij(scene,feet(x,y));if(x<8||x>WW-8||y<20||y>WH-2)return true;const f=feet(x,y);
  if(!opSteiger(x,y)&&(kustAt(x,y)===ZDIEP||kustAt(x-4,y)===ZDIEP||kustAt(x+4,y)===ZDIEP)||boot.opWater&&hits(f,drakarVoet)||boot.fase>=0&&!boot.opWater&&hits(f,werfVoet))return true;
  return trees.some(t=>t.down===0&&Math.abs(t.x-x)<12&&hits(f,trunk(t)))||rocks.some(r=>r.hp>0&&hits(f,rotsVoet(r)))||
-  gebouwen.some(g=>g.klaar&&hits(f,voet(g)))||npcs.some(n=>npcHier(n)&&hits(f,npcVoet(n)))||bouwplaatsen().some(g=>hits(f,bordVoet(g)));}
+  gebouwen.some(g=>g.klaar&&hits(f,voet(g)))||obstakels.some(o=>hits(f,o))||npcs.some(n=>npcHier(n)&&hits(f,npcVoet(n)))||bouwplaatsen().some(g=>hits(f,bordVoet(g)));}
 
 // wat ligt er voor de bijl? bomen, rotsen en wolven
 function doelVoorBijl(){const p=player;let best=null,bd=1e9;
+ if(scene){for(const w of vijanden)if(w.dood===0&&w.weg<=0&&hier(w)){const vw=VIJAND[w.type].breed||(VIJAND[w.type].voet||[12])[0];const dx=w.x-p.x,dy=w.y-p.y;if(Math.abs(dy)<14&&Math.abs(dx)<16+vw/2){const d=Math.abs(dx)+Math.abs(dy);if(d<bd){bd=d;best={o:w,soort:'wolf'};}}}return best;}
  const kijk=(o,soort,mx,my)=>{const dx=o.x-p.x,dy=o.y-p.y;if(Math.abs(dy)<my&&Math.abs(dx)<mx){const d=Math.abs(dx)+Math.abs(dy);if(d<bd){bd=d;best={o,soort};}}};
  for(const t of trees)if(t.down===0)kijk(t,'boom',20,10);
  for(const r of rocks)if(r.hp>0)kijk(r,'rots',22,11);
- for(const w of vijanden)if(w.dood===0&&w.weg<=0)kijk(w,'wolf',22,14);
+ for(const w of vijanden)if(w.dood===0&&w.weg<=0&&hier(w))kijk(w,'wolf',16+(VIJAND[w.type].breed||(VIJAND[w.type].voet||[12])[0])/2,14);
  return best;}
 function nearestNpc(){let best=null,bd=22;
  for(const n of npcs){if(!npcHier(n))continue;const d=Math.hypot(n.x-player.x,(n.y-player.y)*1.4);if(d<bd){bd=d;best=n;}}return best;}
@@ -385,7 +387,7 @@ function bijWerf(){return !boot.opWater&&Math.hypot(WERF.x-player.x,(WERF.y-3-pl
 function bijBord(){let best=null,bd=20;for(const g of bouwplaatsen()){const b=bordPos(g),d=Math.hypot(b.x-player.x,(b.y-player.y)*1.4);if(d<bd){bd=d;best=g;}}return best;}
 
 function hak(){const p=player,d=doelVoorBijl();if(!d||Math.sign(d.o.x-p.x||p.face)!==p.face)return;const o=d.o;
- if(d.soort==='wolf'){raakWolf(o);return;}
+ if(d.soort==='wolf'){raakVijand(o);return;}
  if(d.soort==='rots'){o.hp--;o.shake=0.2;
   for(let i=0;i<6;i++)parts.push({x:o.x+(Math.random()*10-5),y:o.y-6-Math.random()*6,vx:(Math.random()*2-1)*50,vy:-Math.random()*60,life:0.4,c:i%3?'#bcbcbc':'#fcfcfc'});
   parts.push({x:o.x-p.face*4,y:o.y-8,vx:0,vy:-10,life:0.15,c:'#f8b800'});   // vonk
@@ -465,23 +467,24 @@ function update(dt){
  if(p.hurt>0)p.hurt-=dt;if(shake>0)shake-=dt;
  // flauwgevallen: je wordt wakker in het dorp
  if(stand.health<=0&&p.flauw===0){p.flauw=2.2;p.chop=0;bericht=null;}
- if(p.flauw>0){p.flauw-=dt;if(p.flauw<=0){p.flauw=0;p.x=START.x;p.y=START.y;p.dir='down';stand.health=50;
+ if(p.flauw>0){p.flauw-=dt;if(p.flauw<=0){p.flauw=0;scene=null;schoten.length=0;p.x=START.x;p.y=START.y;p.dir='down';stand.health=50;
    bericht={naam:'Runenmeester',tekst:'Je bent flauwgevallen en we hebben je naar het dorp gedragen. Eet wat en pas op voor de wolven!',t:6,x:p.x,y:p.y};}}
  const actie=actieDruk&&p.flauw===0;actieDruk=false;
  if(actie&&p.chop===0){const n=nearestNpc(),v=bijBord();
   if(n){bericht={naam:n.naam,tekst:n.praat(n),t:5,x:n.x,y:n.y};if(n.x!==p.x)p.face=n.x>p.x?1:-1;}
   else if(v){bericht={...bouwen(v),t:5,x:p.x,y:p.y};}
+  else if(bijKist()){bericht={...openKist(bijKist()),t:5,x:p.x,y:p.y};}
   else if(bijWerf()){bericht={naam:'Scheepswerf',...werfActie(),t:5,x:p.x,y:p.y};}
   else if(bijDrakar()){bericht={naam:'Drakar',...drakarActie(),t:5,x:p.x,y:p.y};}
   else{p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}}
- else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()&&!bijWerf()){p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}
+ else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()&&!bijWerf()&&!bijKist()){p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}
  if(p.chop>0){p.chop+=dt;if(p.chop>0.15&&!p.hit){p.hit=true;hak();}if(p.chop>0.38){p.chop=0;p.hit=false;}}
  let dx=0,dy=0;
  if(p.chop===0&&p.flauw===0){if(keys.left)dx--;if(keys.right)dx++;if(keys.up)dy--;if(keys.down)dy++;}
  p.moving=!!(dx||dy);
  if(p.moving){const n=Math.hypot(dx,dy);dx/=n;dy/=n;
   if(dx)p.face=Math.sign(dx);p.dir=(dy?(dy>0?'down':'up'):'')+(dx?(dx>0?'right':'left'):'');
-  const sp=SPEED*(keys.run||runToggle?SPRINT:1)*(p.inWater?0.55:1);p.run=sp>SPEED;const nx=p.x+dx*sp*dt,ny=p.y+dy*sp*dt;
+  const sp=SPEED*(keys.run||runToggle?SPRINT:1)*(p.inWater?0.55:1)*(p.web>0?0.45:1);p.run=sp>SPEED;const nx=p.x+dx*sp*dt,ny=p.y+dy*sp*dt;
   const ox=p.x,oy=p.y;
   if(!blocked(nx,p.y))p.x=nx;if(!blocked(p.x,ny))p.y=ny;p.t+=dt*(p.run?1.6:1);
   stepDist+=Math.hypot(p.x-ox,p.y-oy);
@@ -490,7 +493,7 @@ function update(dt){
    if(steps.length>80)steps.shift();}
  } else p.t=0;
  // water van de beek
- const was=p.inWater;p.inWater=inWater(p.x,p.y-1)&&!opSteiger(p.x,p.y);
+ const was=p.inWater;p.inWater=!scene&&inWater(p.x,p.y-1)&&!opSteiger(p.x,p.y);
  if(p.inWater&&!was){for(let i=0;i<10;i++)splash.push({x:p.x+(Math.random()*10-5),y:p.y-2,vx:(Math.random()*2-1)*40,vy:-30-Math.random()*50,life:0.5});ripples.push({x:p.x,y:p.y,r:2,life:1});}
  if(p.inWater){wetT=3;rippleT-=dt;if(rippleT<=0){rippleT=p.moving?(p.run?0.12:0.22):0.6;ripples.push({x:p.x,y:p.y,r:2,life:1});
    if(p.moving)for(let i=0;i<(p.run?4:2);i++)splash.push({x:p.x+(Math.random()*12-6),y:p.y-1,vx:(Math.random()*2-1)*25,vy:-20-Math.random()*(p.run?50:25),life:0.4});}}
@@ -511,19 +514,20 @@ function update(dt){
    // staat de speler nu in het gebouw? Zet hem voor de deur.
    if(blocked(p.x,p.y)){p.x=g.x;p.y=g.y+6;}}}
  // opgeraapte spullen: hout en steen
- for(let i=logs.length-1;i>=0;i--){const l=logs[i];if(l.z>0||l.vz>0){l.vz-=200*dt;l.z=Math.max(0,l.z+l.vz*dt);if(l.z===0&&l.vz<0)l.vz=0;}
+ for(let i=logs.length-1;i>=0;i--){const l=logs[i];if((l.g??-1)!==sid())continue;if(l.z>0||l.vz>0){l.vz-=200*dt;l.z=Math.max(0,l.z+l.vz*dt);if(l.z===0&&l.vz<0)l.vz=0;}
   l.bob+=dt*4;
-  if(l.z===0&&l.steen===undefined&&inBeek(l.x,l.y)){l.y+=10*dt;l.x+=(cxAt(l.y)-l.x)*dt*0.8;}   // hout drijft mee, steen zinkt
+  if(l.z===0&&l.steen===undefined&&!l.buit&&!scene&&inBeek(l.x,l.y)){l.y+=10*dt;l.x+=(cxAt(l.y)-l.x)*dt*0.8;}   // hout drijft mee, steen zinkt
   if(l.y>WH+10){logs.splice(i,1);continue;}
   if(l.z===0&&p.flauw===0&&Math.abs(l.x-p.x)<9&&Math.abs(l.y-p.y)<7){logs.splice(i,1);
-   if(l.steen!==undefined){stand.steen++;floats.push({x:l.x,y:l.y-10,t:0.8,tekst:'+1',c:'#bcbcbc'});}
+   if(l.buit)pakBuit(l);
+   else if(l.steen!==undefined){stand.steen++;floats.push({x:l.x,y:l.y-10,t:0.8,tekst:'+1',c:'#bcbcbc'});}
    else{stand.hout++;floats.push({x:l.x,y:l.y-10,t:0.8,tekst:'+1',c:'#fff'});}}}
  for(let i=parts.length-1;i>=0;i--){const q=parts[i];q.vy+=160*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;q.life-=dt;if(q.life<=0)parts.splice(i,1);}
  for(const l of leaves){if(l.y>=l.gy&&inBeek(l.x,l.y)){l.y+=10*dt;l.gy=l.y;}}
  for(let i=leaves.length-1;i>=0;i--){const l=leaves[i];l.ph+=dt*3;
   if(l.y<l.gy){l.y+=l.vy*dt;l.x+=l.vx*dt+Math.sin(l.ph)*14*dt;}l.life-=dt;if(l.life<=0)leaves.splice(i,1);}
  for(let i=floats.length-1;i>=0;i--){floats[i].t-=dt;floats[i].y-=14*dt;if(floats[i].t<=0)floats.splice(i,1);}
- for(const w of vijanden)updateWolf(w,dt);
+ updateAvontuur(dt);   // alle vijanden, schoten, grotten, dag en nacht (testveld/avontuur.js)
  // rook uit de schoorsteen van de smidse en het rookgat van het langhuis
  rookT-=dt;if(rookT<=0){rookT=0.35;const s=gebouw('smidse'),l=gebouw('langhuis');
   if(s.klaar)rook.push({x:s.x-15+Math.random()*2,y:s.y-48,r:1.5,life:2.6,vx:6});
@@ -633,10 +637,11 @@ function hud(){ctx.font=FONT;ctx.textBaseline='top';
  if(mc===0){ctx.fillStyle='#7c7c7c';ctx.fillText('0',166,6);}
  for(let i=0;i<mc;i++){const x=164+i*7;ctx.fillStyle='#000';ctx.fillRect(x,5,6,9);ctx.fillStyle=i<stand.crew?'#3cbcfc':'#383838';ctx.fillRect(x+1,6,4,7);if(i<stand.crew){ctx.fillStyle='#fcfcfc';ctx.fillRect(x+1,6,4,1);}}
  balk(200,6,'HP',stand.health,100,stand.health<25&&Math.floor(tijd*4)%2?'#fcfcfc':'#d82800');
+ hudAvontuur();
  ctx.font=FONT;
  // minikaart rechtsonder
  const mw=mini.width,mh=mini.height,mx=W-mw-3,my=H-mh-3;
- if(!bericht){ctx.fillStyle='#000';ctx.fillRect(mx-1,my-1,mw+2,mh+2);ctx.drawImage(mini,mx,my);
+ if(!bericht&&!scene){ctx.fillStyle='#000';ctx.fillRect(mx-1,my-1,mw+2,mh+2);ctx.drawImage(mini,mx,my);
   ctx.fillStyle='#f8b800';for(const g of gebouwen)if(g.klaar)ctx.fillRect(mx+Math.round(g.x/MS)-1,my+Math.round(g.y/MS)-2,2,2);
   kaart.mist(ctx,mx,my,mw,mh);
   ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.strokeRect(mx+Math.round(camX/MS)+.5,my+Math.round(camY/MS)+.5,Math.round(W/MS),Math.round(H/MS));
@@ -653,6 +658,7 @@ function wolkje(x,y){x=Math.round(x);y=Math.round(y+Math.sin(tijd*6));
  ctx.fillStyle='#000';ctx.fillRect(x-2,y,1,1);ctx.fillRect(x,y,1,1);ctx.fillRect(x+2,y,1,1);
  ctx.fillStyle='#fcfcfc';ctx.fillRect(x-1,y+5,2,2);ctx.fillStyle='#000';ctx.fillRect(x-2,y+6,1,1);}
 function hint(){if(bericht)return;const n=nearestNpc();if(n){wolkje(n.x,n.y-28);return;}
+ const k=bijKist();if(k){wolkje(k.x,k.y-20);return;}
  const bh=bootHint();if(bh){ctx.font=KLEIN;ctx.textAlign='center';const w=ctx.measureText(bh.t).width+6;
   ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(Math.round(bh.x-w/2),bh.y,w,10);ctx.fillStyle='#fcfcfc';ctx.textBaseline='top';ctx.fillText(bh.t,bh.x,bh.y+2);ctx.textAlign='left';return;}
  const v=bijBord();if(v){const b=bordPos(v);ctx.font=KLEIN;ctx.textAlign='center';const t=(BOUW[v.s].naam+': '+kostTekst(v.kosten)+(v.crew?' +'+v.crew+' CREW':'')).toUpperCase();
@@ -660,7 +666,11 @@ function hint(){if(bericht)return;const n=nearestNpc();if(n){wolkje(n.x,n.y-28);
 
 let camX=0,camY=0;
 const inBeeld=(x,y,m=40)=>x>camX-m&&x<camX+W+m&&y>camY-m&&y<camY+H+m+30;
+function tekenLog(l){if(l.buit){tekenBuit(l);return;}ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(l.x,l.y,l.steen!==undefined?5:6,2,0,0,7);ctx.fill();
+ const yy=Math.round(l.y-7-l.z-(l.z===0&&l.steen===undefined?Math.round(Math.sin(l.bob)):0));
+ if(l.steen!==undefined)ctx.drawImage(img.steen,0,l.steen*8,10,8,Math.round(l.x-5),yy,10,8);else ctx.drawImage(img.log,0,l.k*8,12,8,Math.round(l.x-6),yy,12,8);}
 function draw(){
+ if(scene){tekenGrot();return;}   // in een grot: testveld/avontuur.js
  camX=Math.round(Math.max(0,Math.min(WW-W,player.x-W/2)));camY=Math.round(Math.max(0,Math.min(WH-H,player.y-12-H/2)));
  ctx.save();if(shake>0)ctx.translate(Math.round((Math.random()*2-1)*2),Math.round((Math.random()*2-1)*2));
  ctx.translate(-camX,-camY);
@@ -676,16 +686,16 @@ function draw(){
  for(const g of gebouwen)if(inBeeld(g.x,g.y,80))ents.push({y:g.klaar||g.bouw>0?g.y:g.y-40,d:()=>drawGebouw(g)});
  for(const g of bouwplaatsen())if(inBeeld(g.x,g.y,80))ents.push({y:bordPos(g).y,d:()=>drawBord(g)});
  for(const n of npcs)if(npcHier(n)&&inBeeld(n.x,n.y))ents.push({y:n.y,d:()=>drawNpc(n)});
- for(const w of vijanden)if(inBeeld(w.x,w.y))ents.push({y:w.y,d:()=>drawWolf(w)});
- if(player.flauw===0)ents.push({y:player.y,d:drawPlayer});
- for(const l of logs)if(inBeeld(l.x,l.y))ents.push({y:l.y,d:()=>{ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(l.x,l.y,l.steen!==undefined?5:6,2,0,0,7);ctx.fill();
-  const yy=Math.round(l.y-7-l.z-(l.z===0&&l.steen===undefined?Math.round(Math.sin(l.bob)):0));
-  if(l.steen!==undefined)ctx.drawImage(img.steen,0,l.steen*8,10,8,Math.round(l.x-5),yy,10,8);else ctx.drawImage(img.log,0,l.k*8,12,8,Math.round(l.x-6),yy,12,8);}});
+ for(const w of vijanden)if(hier(w)&&inBeeld(w.x,w.y))ents.push({y:w.y,d:()=>tekenVijand(w)});
+ plekEnts(ents);
+ if(player.flauw===0)ents.push({y:player.y,d:()=>{drawPlayer();tekenWebOpSpeler();}});
+ for(const l of logs)if((l.g??-1)<0&&inBeeld(l.x,l.y))ents.push({y:l.y,d:()=>tekenLog(l)});
  ents.sort((a,b)=>a.y-b.y).forEach(e=>e.d());
  drawRook();
  for(const f of leaves){if(f.y>=f.gy)continue;ctx.globalAlpha=Math.min(1,f.life);ctx.fillStyle=f.c;ctx.fillRect(Math.round(f.x),Math.round(f.y),2,1);}ctx.globalAlpha=1;
  for(const q of splash){ctx.fillStyle=q.life>0.25?'#fcfcfc':'#a4e4fc';ctx.fillRect(Math.round(q.x),Math.round(q.y),1,1);}
  for(const q of parts){ctx.fillStyle=q.c;ctx.fillRect(Math.round(q.x),Math.round(q.y),2,2);}
+ tekenSchoten();
  hint();
  ctx.font=FONT;ctx.textAlign='center';ctx.textBaseline='alphabetic';
  for(const f of floats){ctx.fillStyle='#000';ctx.fillText(f.tekst,Math.round(f.x)+1,Math.round(f.y)+1);ctx.fillStyle=f.c;ctx.fillText(f.tekst,Math.round(f.x),Math.round(f.y));}ctx.textAlign='left';
@@ -694,14 +704,15 @@ function draw(){
   ctx.strokeStyle='#f80';for(const g of gebouwen){if(!g.klaar)continue;const r=voet(g);ctx.strokeRect(r.x+.5,r.y+.5,r.w,r.h);}
   ctx.strokeStyle='#f0f';for(const n of npcs){if(!npcHier(n))continue;const r=npcVoet(n);ctx.strokeRect(r.x+.5,r.y+.5,r.w,r.h);}
   ctx.strokeStyle='#fff';ctx.beginPath();ctx.ellipse(DORP.x,DORP.y,DORP.rx*0.8,DORP.ry*0.8,0,0,7);ctx.stroke();   // veilige zone
-  ctx.strokeStyle='#f83800';for(const w of vijanden){if(w.weg>0||w.dood>0)continue;const r=wolfVoet(w.x,w.y);ctx.strokeRect(r.x+.5,r.y+.5,r.w,r.h);
+  ctx.strokeStyle='#f83800';for(const w of vijanden){if(w.weg>0||w.dood>0||!hier(w))continue;const r=wolfVoet(w.x,w.y);ctx.strokeRect(r.x+.5,r.y+.5,r.w,r.h);
    ctx.font=KLEIN;ctx.fillStyle='#fff';ctx.fillText(w.st,w.x-10,w.y-20);}
   for(const h of holen){ctx.beginPath();ctx.ellipse(h.x,h.y,VIJAND.wolf.zicht,VIJAND.wolf.zicht,0,0,7);ctx.stroke();}
   ctx.strokeStyle='#f8b800';ctx.setLineDash([3,3]);for(const q of PLEKKEN){ctx.beginPath();ctx.ellipse(q.x,q.y,q.r,q.r*0.7,0,0,7);ctx.stroke();}ctx.setLineDash([]);
   const f=feet(player.x,player.y);ctx.strokeStyle='#0ff';ctx.strokeRect(f.x+.5,f.y+.5,f.w,f.h);}
  ctx.restore();
+ nachtLaag();
  if(player.flauw>0){ctx.fillStyle=`rgba(0,0,0,${Math.min(1,(2.2-player.flauw)*1.5)})`;ctx.fillRect(0,0,W,H);
   ctx.font=FONT;ctx.textAlign='center';ctx.fillStyle='#fcfcfc';ctx.fillText('FLAUWGEVALLEN...',W/2,H/2);ctx.textAlign='left';}
  hud();tekstvak();}
 
-let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;if(!kaart.open)update(dt);kaart.ontdek(player.x,player.y,ZICHT);draw();if(kaart.open)kaartTekenen();requestAnimationFrame(loop);}
+let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;if(!kaart.open)update(dt);if(!scene)kaart.ontdek(player.x,player.y,ZICHT);draw();if(kaart.open)kaartTekenen();requestAnimationFrame(loop);}
