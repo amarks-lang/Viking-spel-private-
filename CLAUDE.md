@@ -124,6 +124,13 @@ Elk figuur is 20×24 px en staat ook in `crew_spritesheet.png`, telkens 20 px br
 - In 2.5D wordt de grondrichting verticaal samengedrukt met **0,6** (`YS`). Dat geldt zowel voor het tekenen van het schip als voor de bewegingsrichting.
 - `roeiboot_spritesheet.png` en `vijand_spritesheet.png` hebben elk 16 richtingen in 1 rij. Elk frame is **60×60 px**, met het midden van de romp op `(30, 40)`.
 - De assets worden gegenereerd door `tools/zee.py` (drakar, eiland, rots en ton) en `tools/zee_extra.py` (roeiboot en vijand), allebei met de helper `tools/pixel.py`.
+- **De drakar in drie staten** — `tools/drakar.py`:
+  - `drakar_romp.png` (16×3) en `drakar_zeil.png` (16×10): het schip in twee lagen, zodat de crew ertussen past. Volgorde: romp, crew achter de mast, mast en zeil, crew voor de mast. Frames 48×48, midden van de romp op `(24, 32)`, kolommen als bij `schip_spritesheet.png`.
+  - Romprij = schade: 0 heel, 1 beschadigd (gaten, schilden kwijt, scheuren), 2 kapot (grote gaten, water in de romp, drakenkop afgebroken). Zeilrij = `schade × 3 + zeilstand`, met gaten en een rafelige rand bij schade; rij 9 is een afgebroken mast (wrak).
+  - Schade per romp: boven 60 heel, boven 30 beschadigd, anders kapot (`drakarSchade()`).
+  - `drakar_aanbouw.png`: 5 frames van 48×40, zijaanzicht op bokken op het strand (grond op `(24, 36)`): kiel en stevens, spanten, onderste planken, romp dicht, klaar met schilden en mast.
+  - `crew_aanboord.png`: kleine crewleden van 7×8 (voet op `(3, 7)`), kolom 0 gezicht, kolom 1 rug, rij per figuur in de volgorde van `assets/crew`.
+  - Tekenen gaat via `testveld/drakar.js` (`tekenDrakar`), gedeeld door varen en de eilandwereld. Er zijn 8 plekken op de roeibanken; vaart het schip naar beneden, dan zie je de ruggen van de roeiers.
 - `tools/boten.py` bevat zes scheepsontwerpen: drakar, knarr, snekkja, roeiboot, ravenschip en zeeslang. Gekozen is de **drakar**; de roeiboot dient als noodboot. De knarr en het ravenschip kunnen later als handels- of baasschip dienen.
 
 ### Dorp — `assets/dorp/`
@@ -139,14 +146,17 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
 
 - Deuren zijn 18 px hoog, zodat de speler (ongeveer 20 px) er net door past.
 - Het langhuis heeft een spanendak met drakenkoppen, de hut een strodak, de smidse een plankendak en de opslag een grasdak. De kraam heeft een rood-wit doek, net als het zeil.
-- Een scheepswerf komt bij de stap "boot in drie staten".
+- De scheepswerf ligt in de eilandwereld op het strand naast de steiger (zie hieronder).
 
 ## Testveld dorp en bos — `testveld/wereld.html`
 Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - Bronbestanden: `testveld/wereld.src.html` (opmaak) en `testveld/wereld.script.js` (spel). `python3 tools/bouw_wereld.py` voegt ze samen en bakt de assets erin.
 - De wereld is **één groot eiland**: `LW×LH` = 1400×1040 px land met een rand zee van `ZEE=120` px eromheen, samen 1640×1280. Aron wilde het eiland groot. Het dorp (400×288) ligt in het midden, verschoven met `DX=(LW-400)/2+ZEE, DY=(LH-288)/2+ZEE`. Het beeld is 256×176.
 - **De kust** (`kust[]`): elke keer een andere, grillige vorm (vervormde ruis, met schiereilanden, baaien en soms een lagune), met strand, een schuimrand, ondiep water en diepe zee. Rond het dorp is het altijd land; losse stukjes land worden zandbanken. Aron wil geen ronde eilanden. In het ondiepe kun je waden (langzamer, je zakt weg), de diepe zee houdt je tegen. Wolven komen niet in het water.
-- Het pad naar het zuiden loopt door tot een **steiger** op het strand, met de **drakar** aangemeerd ernaast. Uitvaren kan hier nog niet; daarvoor is er het testveld varen.
+- Het pad naar het zuiden loopt door tot een **steiger** op het strand. Uitvaren kan hier nog niet; daarvoor is er het testveld varen.
+- **Scheepswerf** (`WERF`, links van de steiger): hier bouw je de drakar in 5 fasen (`DRAKAR_BOUW`: 8, 8, 12 en 12 hout, en als laatste 6 hout + 4 steen als ballast). Elke fase duurt 1,5 s. Daarna laat je hem met ACTIE te water en ligt hij aan de steiger, met je ingehuurde crew zichtbaar aan boord.
+  - Kapot (romp onder 100): houd ACTIE ingedrukt bij het schip, 1 hout per +5. Onder 30 is de mast afgebroken en lekt hij.
+  - De optie "Drakar kapot" maakt het schip meteen af en zet de romp op 20, om repareren te testen. "Gratis bouwen" geldt ook voor de werf.
 - **Willekeurige bossen**: een zaadje bepaalt de wereld. `?seed=123` in de URL geeft steeds hetzelfde bos; de knop NIEUW BOS maakt een nieuw.
   - Bosdichtheid komt uit ruis (`dicht()`, drempel `BOSDREMPEL`), met open plekjes. Rond het dorp (`DORP`, een ellips) groeit geen bos.
   - Het bostype wisselt per streek: naaldbos (spar, den), loofbos of gemengd, met jonge boompjes aan de bosrand.
@@ -180,7 +190,7 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - **Sturen** doe je met ←/→ of A/D. Bij weinig vaart draait het schip langzamer.
 - **Zeil** hijs je met ↑ en strijk je met ↓, in 3 standen.
 - **Snelheid** = `(14 + zeil × 44 × windfactor) × (0,5 + 0,5 × romp/100)`.
-  - De crew roeit altijd mee (de basis van 14).
+  - De crew roeit altijd mee: de basis is `6 + 2 × crew` (tot 4 roeiers), dus 14 met 4 crew.
   - Zeil: 0, 0,55 of 1.
   - Windfactor: van 0,35 recht tegen de wind in tot 1 met de wind mee.
   - Aron vond tegen de wind in varen eerst te langzaam, dus houd de ondergrens van de windfactor ruim.
@@ -193,6 +203,12 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - **Repareren** doe je aangemeerd of stil liggend bij een eiland, door R of REPAREER ingedrukt te houden. Het kost 1 hout per +5.
   - In de drakar herstel je zo de romp.
   - In de roeiboot bouw je de drakar opnieuw op. Bij 40 krijg je hem terug.
+
+### Crew aan boord
+- Je begint met 4 crew (speervechter, schildmuur, schildmaagd, berserker), die zichtbaar op de roeibanken zitten en meeroeien. Plaats voor 8.
+- Elke pijl die het schip raakt heeft 15% kans dat een crewlid sneuvelt ("GESNEUVELD").
+- Aangemeerd huur je nieuwe crew in met **C** of de knop CREW, voor 10 goud.
+- Hoe lager de romp, hoe kapotter de drakar eruitziet (zie de drakar-assets).
 
 ### Vechten
 - **Vijanden** zijn snekkja's met een donkere romp en een rood zeil. Er zijn er steeds 2, en een gezonken vijand komt na 15 s ergens anders terug.
@@ -254,8 +270,7 @@ Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingeb
 De wolf is gebouwd (met een zwarte roedelleider). Andere ideeën, nog niet gekozen: everzwijn (stormt op je af), beer (veel levens), bandiet of rover (steelt hout en steen), rivaliserende viking (schild en bijl), boogschutter (afstand), draugr (ondode, 's nachts bij grafheuvels), trol (mini-baas, gooit stenen), bosgeest of vættr (teleporteert), reuzenspin (web vertraagt), raven (zwermen) en een wolvenleider als baas diep in het bos.
 
 ## Volgende stappen
-- De **boot**, in drie staten: in aanbouw, heel en kapot.
 - Iconen voor **hout, goud en eten**, plus een HUD met de drie balken.
 - Animaties voor de crew: lopen naar boven, links en rechts (de voorkant is er al).
 - Een eigen hak-animatie naar links, zodat de bijl ook daar in de rechterhand blijft.
-- Op zee: vijandelijke boten, steden om te plunderen, en de crew zichtbaar op het schip.
+- Op zee: steden om te plunderen.
