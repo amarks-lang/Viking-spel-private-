@@ -100,6 +100,20 @@ Elk figuur is 20×24 px en staat ook in `crew_spritesheet.png`, telkens 20 px br
 - Het blok heeft de kleur van de stam waar het vandaan komt. De berk geeft een wit blok met zwarte vlekjes, en het jonge boompje een dun takje.
 - Het blok ligt in 2.5D: links het zaagvlak met jaarringen, rechts de schors met een takstompje. Ook gemaakt door `tools/bomen.py`.
 
+### Stenen — `assets/wereld/stenen_spritesheet.png`
+- Steen is het vierde materiaal, naast hout, goud en eten. Je hakt het met de bijl uit rotsblokken.
+- Elk frame is **24×20 px**, met de voet op `(12, 17)`. Rij 0 is grijs graniet (in de wei), rij 1 een mossige kei (in het bos).
+- Kolom 0 tot en met 3: heel, gebarsten, gebroken (een stuk eraf) en gruis (leeggehakt). Het spel tekent de schaduw.
+- `steenblokken_spritesheet.png`: het blokje dat je oppakt, **10×8 px**, rij per soort. Rij 0 is ook het steen-icoon in de HUD.
+- Gemaakt door `tools/stenen.py`.
+
+### Wolf — `assets/bos/wolf_spritesheet.png`
+- De eerste vijand in het bos. Elk frame is **24×20 px**; de voeten staan op rij 17, dus het ankerpunt is `x - 12, y - 17`.
+- Rij 0 is de grijze wolf, rij 1 de zwarte roedelleider.
+- Kolom 0 stil, 1 en 2 stappen, 3 sprong (bek open), 4 huilen (zittend, kop omhoog).
+- De wolf kijkt naar rechts; naar links wordt gespiegeld, want hij heeft geen wapen.
+- Gemaakt door `tools/wolf.py`, met lagen (poten, staart, lijf, buik, kop, oor) via `tools/pixel.py`.
+
 ### Zee — `assets/zee/`
 - `schip_spritesheet.png`: het vikingschip, elk frame **48×48 px**.
   - Er zijn **16 kolommen**. Dat zijn de richtingen in stappen van 22,5°: kolom 0 is naar rechts (oost), kolom 4 naar beneden, kolom 8 naar links en kolom 12 naar boven.
@@ -126,6 +140,29 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
 - Deuren zijn 18 px hoog, zodat de speler (ongeveer 20 px) er net door past.
 - Het langhuis heeft een spanendak met drakenkoppen, de hut een strodak, de smidse een plankendak en de opslag een grasdak. De kraam heeft een rood-wit doek, net als het zeil.
 - Een scheepswerf komt bij de stap "boot in drie staten".
+
+## Testveld dorp en bos — `testveld/wereld.html`
+Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
+- Bronbestanden: `testveld/wereld.src.html` (opmaak) en `testveld/wereld.script.js` (spel). `python3 tools/bouw_wereld.py` voegt ze samen en bakt de assets erin.
+- De wereld is **800×600 px**; het dorp (400×288) ligt in het midden, verschoven met `DX=200, DY=156`. Het beeld is 256×176.
+- **Willekeurige bossen**: een zaadje bepaalt de wereld. `?seed=123` in de URL geeft steeds hetzelfde bos; de knop NIEUW BOS maakt een nieuw.
+  - Bosdichtheid komt uit ruis (`dicht()`, drempel `BOSDREMPEL`), met open plekjes. Rond het dorp (`DORP`, een ellips) groeit geen bos.
+  - Het bostype wisselt per streek: naaldbos (spar, den), loofbos of gemengd, met jonge boompjes aan de bosrand.
+  - Een **beek** kronkelt links of rechts van het dorp, met dezelfde watereffecten als het testveld lopen.
+  - Rotsblokken liggen in rotsige stukken; in het bos zijn ze bemost.
+- **Steen**: 4 hakken per rotsblok. Bij de 2e hak valt er 1 steenblokje af en bij de 4e nog 2. Na 40 s ligt er een nieuw blok.
+- **De stad opbouwen**: de lijst `OPBOUW` bovenin het script bepaalt de volgorde en de prijs (hout, steen). Die volgorde is **voorlopig**; Aron kiest de echte.
+  - Alleen het eerstvolgende gebouw krijgt paaltjes en een bouwbord. Bij het bord druk je op actie; heb je genoeg, dan wordt het gebouw in 1,5 s opgetrokken.
+  - Dorpelingen horen bij een gebouw (`bij`) en verschijnen pas als dat gebouw er staat.
+  - De optie "Gratis bouwen" is om snel te testen.
+- **Wolven**: drie holen diep in het bos, elk met een roedel van 2 of 3 wolven (één zwarte leider).
+  - Ze zwerven rond het hol en huilen af en toe. Kom je binnen 100 px, dan huilt de roedel en begint de jacht.
+  - Ze omsingelen je en springen één voor één (6 schade). Daarna nemen ze even afstand.
+  - Jachtsnelheid is 62: sneller dan lopen (48), langzamer dan sprinten (86). In het dorp (`veilig()`) en in de beek komen ze niet.
+  - 3 bijlslagen en de wolf is verslagen. Na 30 s komt hij terug bij het hol.
+  - De waarden staan per type in `VIJAND`, zodat er later makkelijk andere vijanden bij kunnen.
+- Health 0 betekent flauwvallen: je wordt wakker bij het langhuis met 50 health.
+- HUD: hout, steen, goud, crew en health. Rechtsonder staat een minikaart (1 px = 16 px).
 
 ## Testveld varen — `testveld/varen.html`
 - Het testveld bestaat uit twee bronbestanden: de opmaak in `testveld/varen.src.html` en het spel in `testveld/varen.script.js`. Met `python3 tools/bouw_varen.py` worden ze samengevoegd en worden alle assets erin gebakken.
@@ -205,6 +242,9 @@ Een losse HTML-pagina zonder afhankelijkheden, met alle sprites als base64 ingeb
 - **Hoorns zitten aan de zijkanten van de helm.** In het zijaanzicht zie je daarom één hoorn die uit het midden van de helm omhoog buigt, niet één voor en één achter.
 - Vier varianten moeten echt verschillen in silhouet en karakter, niet alleen in kleur of formaat.
 - **Schuin (3/4-aanzicht)**: de helm blijft recht boven het lijf en het hoofd houdt dezelfde ronde omtrek als de voor- of achterkant. Alleen het gezicht en de baard schuiven daarbinnen mee. Een verschoven hoofd, een bolling of een baardstrook langs de schouder vond Aron er raar uitzien.
+
+## Mogelijke vijanden in het bos
+De wolf is gebouwd (met een zwarte roedelleider). Andere ideeën, nog niet gekozen: everzwijn (stormt op je af), beer (veel levens), bandiet of rover (steelt hout en steen), rivaliserende viking (schild en bijl), boogschutter (afstand), draugr (ondode, 's nachts bij grafheuvels), trol (mini-baas, gooit stenen), bosgeest of vættr (teleporteert), reuzenspin (web vertraagt), raven (zwermen) en een wolvenleider als baas diep in het bos.
 
 ## Volgende stappen
 - De **boot**, in drie staten: in aanbouw, heel en kapot.
