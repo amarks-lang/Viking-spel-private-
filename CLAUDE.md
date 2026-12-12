@@ -140,9 +140,13 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
   - Zeil: 0, 0,55 of 1.
   - Windfactor: van 0,35 recht tegen de wind in tot 1 met de wind mee.
   - Aron vond tegen de wind in varen eerst te langzaam, dus houd de ondergrens van de windfactor ruim.
-- **Schade**: als je botst met een rots of eiland, gaat er schade van de romp af. Hoe hoger de snelheid, hoe meer schade. Bij een treffer knippert het schip.
+- **Schade**: rotsen doen altijd schade, hoe sneller hoe meer. Tegen een eiland aan varen doet pas schade boven snelheid 30 (bijna volle vaart); rustig aanvaren geeft alleen een plons en "STRAND". Bij een treffer knippert het schip.
+- **Aanmeren**: elk eiland heeft een **steiger** (`islands[..].d` is de hoek langs de oever). Kom je met gestreken zeil (snelheid ≤ 19) binnen 22 px van de ligplaats, dan glijdt het schip er vanzelf heen: achtersteven tegen de steiger, boeg naar zee, met een touw vast.
+  - Aangemeerd ben je veilig: vijanden jagen niet op je. Repareren gaat er sneller (elke 0,25 s in plaats van 0,4 s).
+  - Met ↑/W vaar je weer uit; daarna kun je 2 s niet opnieuw aanmeren.
+  - De steiger wordt in het spel zelf als pixel-sprite getekend (planken, zwarte rand, palen, schaduw). Op de minikaart is hij een bruin puntje.
 - **Zinken**: bij romp 0 zinkt de drakar en vaar je verder in de **roeiboot**. Die vaart op een vaste snelheid van 18, kan niet vechten en wordt door vijanden genegeerd.
-- **Repareren** doe je stil liggend bij een eiland, door R of REPAREER ingedrukt te houden. Het kost 1 hout per +5.
+- **Repareren** doe je aangemeerd of stil liggend bij een eiland, door R of REPAREER ingedrukt te houden. Het kost 1 hout per +5.
   - In de drakar herstel je zo de romp.
   - In de roeiboot bouw je de drakar opnieuw op. Bij 40 krijg je hem terug.
 
