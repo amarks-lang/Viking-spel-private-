@@ -164,6 +164,8 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - Health 0 betekent flauwvallen: je wordt wakker bij het langhuis met 50 health.
 - HUD: hout, steen, goud, crew en health. Rechtsonder staat een minikaart (1 px = 16 px).
 
+- **Kaart (M) met fog of war**: net als op zee (zie hieronder), met een zicht van **80 px** rond de speler. Op de kaart: gras, bos, paden, de beek, bomen, rotsen en wolvenholen; gebouwen die al staan als huisje, het volgende bouwbord knippert, en wolven alleen als ze nu in zicht zijn. Ook de minikaart zit onder de mist. Knop KAART op touchscreens.
+
 ## Testveld varen — `testveld/varen.html`
 - Het testveld bestaat uit twee bronbestanden: de opmaak in `testveld/varen.src.html` en het spel in `testveld/varen.script.js`. Met `python3 tools/bouw_varen.py` worden ze samengevoegd en worden alle assets erin gebakken.
 - De wereld is 768×528 px en de camera volgt het schip. Rechtsonder staat een minikaart, waarop vijanden zwart zijn.
@@ -198,6 +200,13 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - **Vijand-HP** is 60. Er is geen levensbalk. Je ziet de schade aan het knipperen, rook vanaf HP 30 en zwarte rook vanaf HP 15.
 - **Buit**: een gezonken vijand laat 2 tonnen goud en 3 planken achter. Elke plank is +2 hout.
 - Linksonder staat een teller voor het aantal gezonken vijanden.
+
+### Kaart (M) met fog of war
+- Met **M** of de knop KAART open je een perkamentkaart over het hele beeld; het spel staat dan stil. Nog een keer M sluit hem.
+- De kaart begint leeg (perkament met ruitjes). Alles binnen **100 px** van het schip wordt ontdekt, met een gerafelde NES-dither als rand. Rechtsboven staat hoeveel procent je hebt ontdekt.
+- Op de kaart: zee met golfjes, eilanden met strand, bomen en steiger, rotsen, tonnen die je al hebt gezien, en vijanden alleen als ze nu binnen zicht zijn. Je schip is een knipperende pijl in de vaarrichting.
+- Ook de minikaart rechtsonder is bedekt met mist tot je er bent geweest.
+- De code staat los in `testveld/kaart.js` (`maakKaart`), en wordt ook in de landwereld gebruikt; `tools/bouw_varen.py` en `tools/bouw_wereld.py` plakken hem voor het spel. De mist wordt nog niet bewaard: bij herladen begin je opnieuw.
 
 ### Overig
 - Tonnen met 5 tot 15 goud drijven op zee en komen na 8 s ergens anders terug.
