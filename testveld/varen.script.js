@@ -1,4 +1,4 @@
-const IMG={ship:'data:image/png;base64,__SHIP__',row:'data:image/png;base64,__ROW__',enemy:'data:image/png;base64,__ENEMY__',island:'data:image/png;base64,__ISLAND__',rock:'data:image/png;base64,__ROCK__',barrel:'data:image/png;base64,__BARREL__',trees:'data:image/png;base64,__TREES__',logs:'data:image/png;base64,__LOGS__'};
+const IMG={romp:'data:image/png;base64,__ROMP__',zeil:'data:image/png;base64,__ZEIL__',mini:'data:image/png;base64,__MINI__',row:'data:image/png;base64,__ROW__',enemy:'data:image/png;base64,__ENEMY__',island:'data:image/png;base64,__ISLAND__',rock:'data:image/png;base64,__ROCK__',barrel:'data:image/png;base64,__BARREL__',trees:'data:image/png;base64,__TREES__',logs:'data:image/png;base64,__LOGS__'};
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=cv.width,H=cv.height,WW=768,WH=528,YS=0.6,N=16;
 const img={};let loaded=0;const nImg=Object.keys(IMG).length;
@@ -18,6 +18,8 @@ function spawnBarrel(){const[x,y]=freeSpot(14);loot.push({kind:'ton',x,y,ph:Math
 for(let i=0;i<6;i++)spawnBarrel();
 
 const ship={x:330,y:320,a:-Math.PI/2,speed:0,sail:1,hull:100,hitCd:0,type:'drakar',sink:0,fireCd:0,dock:null,dockT:0,undockCd:0};
+// de crew aan boord (namen uit DRAKAR_CREW); ze roeien mee en kunnen sneuvelen door pijlen
+const crew=['speervechter','schildmuur','schildmaagd','berserker'],CREW_MAX=8;
 let wood=30,gold=0,kills=0,t=0,windA=0.4,camX=0,camY=0,shake=0;
 const wake=[],parts=[],floats=[],proj=[],enemies=[];let wakeT=0;
 
@@ -38,16 +40,24 @@ function kaartTekenen(){const[dx,dy]=dirv(ship.a);kaart.teken(ctx,{x:ship.x,y:sh
  for(const e of enemies)if(e.sink===0&&Math.hypot(e.x-ship.x,e.y-ship.y)<ZICHT){g.fillStyle='#000';g.fillRect(Math.round(ox+e.x*s)-2,Math.round(oy+e.y*s)-2,5,4);g.fillStyle='#d82800';g.fillRect(Math.round(ox+e.x*s)-1,Math.round(oy+e.y*s)-1,3,2);}}});}
 
 // --- invoer
-const keys={};const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',KeyR:'repair',Space:'fire',KeyF:'fire'};
-function press(k){if(k==='up'&&ship.dock&&ship.dockT>=1){ship.dock=null;ship.undockCd=2;say(ship.x,ship.y-28,'LOS!','#fcfcfc',0.9);}
+const keys={};const map={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',KeyR:'repair',KeyC:'crew',Space:'fire',KeyF:'fire'};
+function press(k){if(k==='crew'){inhuren();return;}
+ if(k==='up'&&ship.dock&&ship.dockT>=1){ship.dock=null;ship.undockCd=2;say(ship.x,ship.y-28,'LOS!','#fcfcfc',0.9);}
  if(ship.type!=='drakar')return;if(k==='up')ship.sail=Math.min(2,ship.sail+1);if(k==='down')ship.sail=Math.max(0,ship.sail-1);}
-addEventListener('keydown',e=>{if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)kaartWissel();return;}if(kaart.open)return;const k=map[e.code];if(!k)return;e.preventDefault();if(!keys[k]&&(k==='up'||k==='down'))press(k);keys[k]=true;});
+addEventListener('keydown',e=>{if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)kaartWissel();return;}if(kaart.open)return;const k=map[e.code];if(!k)return;e.preventDefault();if(!keys[k]&&(k==='up'||k==='down'||k==='crew'))press(k);keys[k]=true;});
 addEventListener('keyup',e=>{const k=map[e.code];if(k){keys[k]=false;e.preventDefault();}});
 document.querySelectorAll('button[data-k]').forEach(b=>{const k=b.dataset.k,tap=b.dataset.tap;
  const on=e=>{e.preventDefault();b.classList.add('on');if(tap)press(k);else keys[k]=true;},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('on')};
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 document.getElementById('bkaart').addEventListener('click',e=>{e.preventDefault();kaartWissel();});
+// aangemeerd kun je crew inhuren met goud uit de tonnen
+const CREW_PRIJS=10;
+function inhuren(){const s=ship;if(!(s.dock&&s.dockT>=1)){say(s.x,s.y-30,'MEER EERST AAN','#97a3d0',0.9);return;}
+ if(s.type!=='drakar'){say(s.x,s.y-30,'GEEN PLEK','#97a3d0',0.9);return;}
+ if(crew.length>=CREW_MAX){say(s.x,s.y-30,'SCHIP VOL','#97a3d0',0.9);return;}
+ if(gold<CREW_PRIJS){say(s.x,s.y-30,CREW_PRIJS+' GOUD NODIG','#f8b800',0.9);return;}
+ gold-=CREW_PRIJS;const wie=DRAKAR_CREW[1+Math.floor(Math.random()*5)];crew.push(wie);say(s.x,s.y-34,'+1 '+wie.toUpperCase(),'#3cbcfc',1.2);}
 const hb=document.getElementById('hitbox'),slow=document.getElementById('slow');
 
 // --- helpers
@@ -101,6 +111,12 @@ function hurtEnemy(e,dmg,x,y){if(e.sink>0)return;e.hp-=dmg;e.flash=0.25;say(e.x,
   for(let i=0;i<2;i++)loot.push({kind:'ton',x:e.x+(Math.random()*24-12),y:e.y+(Math.random()*10-5),ph:Math.random()*6});
   for(let i=0;i<3;i++)loot.push({kind:'plank',x:e.x+(Math.random()*30-15),y:e.y+(Math.random()*14-7),ph:Math.random()*6});
   setTimeout(spawnEnemy,15000);}}
+// de crew roeit: 6 + 2 per roeier, tot 4 roeiers (4 crew = 14, zoals voorheen)
+const roeiKracht=()=>6+2*Math.min(4,crew.length);
+// een pijl kan een crewlid raken: die valt overboord
+function crewGeraakt(){if(!crew.length||ship.type!=='drakar'||Math.random()>0.15)return;
+ const wie=crew.splice(Math.floor(Math.random()*crew.length),1)[0];
+ say(ship.x,ship.y-36,wie.toUpperCase()+' GESNEUVELD','#fcfcfc',1.6);burst(ship.x+(Math.random()*10-5),ship.y+4,10,['#a4e4fc','#fcfcfc'],40);}
 function hurtShip(dmg,x,y){if(ship.type!=='drakar'||ship.sink>0)return;ship.hull=Math.max(0,ship.hull-dmg);ship.hitCd=Math.max(ship.hitCd,0.6);shake=0.25;say(ship.x,ship.y-26,'-'+dmg,'#f83800');burst(x,y,8,['#c88848','#fcfcfc']);
  if(ship.hull<=0){ship.sink=0.001;ship.speed=0;burst(ship.x,ship.y,20,['#c88848','#a4e4fc','#fcfcfc'],55);say(ship.x,ship.y-30,'GEZONKEN!','#fcfcfc',1.6);}}
 
@@ -116,7 +132,7 @@ function update(dt){
  if(alive){if(keys.left)s.a-=turn*dt;if(keys.right)s.a+=turn*dt;}
  // snelheid: crew roeit altijd, het zeil helpt ook bij zijwind; tegen de wind in blijft er genoeg vaart over
  let target;
- if(drakar){const eff=0.35+0.65*(0.5+0.5*Math.cos(s.a-windA));target=(14+[0,0.55,1][s.sail]*44*eff)*(0.5+0.5*s.hull/100);}
+ if(drakar){const eff=0.35+0.65*(0.5+0.5*Math.cos(s.a-windA));target=(roeiKracht()+[0,0.55,1][s.sail]*44*eff)*(0.5+0.5*s.hull/100);}
  else target=18;
  const repairing=keys.repair&&(s.dock||nearLand())&&Math.abs(s.speed)<4&&wood>0&&(drakar?s.hull<100:true);
  if(repairing||!alive)target=0;
@@ -156,7 +172,7 @@ function update(dt){
  for(let i=proj.length-1;i>=0;i--){const p=proj[i];p.t+=dt;const k=Math.min(1,p.t/p.dur);p.x=p.sx+(p.tx-p.sx)*k;p.y=p.sy+(p.ty-p.sy)*k+6*k;
   if(k>=1){let hitSomething=false;
    if(p.owner==='p'){for(const e of enemies){if(e.sink===0&&ptsOf(e,16).some(([x,y])=>Math.hypot(x-p.x,(y-p.y)/YS)<9)){hurtEnemy(e,p.dmg,p.x,p.y);hitSomething=true;break;}}}
-   else if(hullPts().some(([x,y])=>Math.hypot(x-p.x,(y-p.y)/YS)<9)){hurtShip(p.dmg,p.x,p.y);hitSomething=true;}
+   else if(hullPts().some(([x,y])=>Math.hypot(x-p.x,(y-p.y)/YS)<9)){hurtShip(p.dmg,p.x,p.y);crewGeraakt();hitSomething=true;}
    if(!hitSomething)burst(p.x,p.y,4,['#a4e4fc','#fcfcfc'],20,140);
    proj.splice(i,1);}}
  for(const e of enemies)updateEnemy(e,dt);
@@ -199,12 +215,11 @@ const idxOf=a=>{let i=Math.round(a/(2*Math.PI/N));return((i%N)+N)%N;};
 function drawSinking(im,sx,sy,fw,fh,x,y,p){const cut=Math.round(fh*(0.25+0.6*p));ctx.globalAlpha=1-p*0.6;ctx.drawImage(im,sx,sy,fw,fh-cut,x,y+Math.round(cut*0.6),fw,fh-cut);ctx.globalAlpha=1;}
 function drawShip(){const s=ship,i=idxOf(s.a),bob=Math.sin(t*2.2)>0.6?1:0;
  if(s.type==='roeiboot'){ctx.drawImage(img.row,i*60,0,60,60,Math.round(s.x-30),Math.round(s.y-40)+bob,60,60);return;}
- const x=Math.round(s.x-24),y=Math.round(s.y-32)+bob;
- if(s.sink>0){drawSinking(img.ship,i*48,s.sail*48,48,48,x,y,Math.min(1,s.sink/1.8));return;}
+ const x=Math.round(s.x-24),y=Math.round(s.y-32)+bob,sch=drakarSchade(s.hull);
+ if(s.sink>0){const p=Math.min(1,s.sink/1.8);drawSinking(img.romp,i*48,96,48,48,x,y,p);drawSinking(img.zeil,i*48,(6+s.sail)*48,48,48,x,y,p);return;}
  if(s.hitCd>0.4&&Math.floor(t*20)%2)return; // knipperen bij een treffer
- ctx.drawImage(img.ship,i*48,s.sail*48,48,48,x,y,48,48);
- if(s.hull<70){ctx.fillStyle='#000';const[dx,dy]=[Math.cos(s.a),Math.sin(s.a)*YS];
-  for(const u of(s.hull<35?[-9,-2,5,11]:s.hull<55?[-6,7]:[3]))ctx.fillRect(Math.round(s.x+dx*u),Math.round(s.y+dy*u)+3+bob,2,1);}}
+ const roei=Math.abs(s.speed)>2&&!s.dock&&Math.floor(t*2.5)%2?1:0;   // de roeiers halen samen op
+ tekenDrakar(ctx,img,s.x,s.y+bob,i,s.sail,sch,crew,roei);}
 function drawEnemy(e){const i=idxOf(e.a),x=Math.round(e.x-30),y=Math.round(e.y-40);
  if(e.sink>0){drawSinking(img.enemy,i*60,0,60,60,x,y,Math.min(1,e.sink/2));return;}
  if(e.flash>0&&Math.floor(t*24)%2)return;
@@ -265,12 +280,13 @@ function draw(){ctx.save();if(shake>0)ctx.translate(Math.round((Math.random()*2-
 
 function bar(x,y,w,v,col){ctx.fillStyle='#000';ctx.fillRect(x,y,w+2,6);ctx.fillStyle='#503000';ctx.fillRect(x+1,y+1,w,4);ctx.fillStyle=col;ctx.fillRect(x+1,y+1,Math.round(w*Math.max(0,Math.min(1,v))),4);}
 function hud(){ctx.font='8px "Press Start 2P", monospace';ctx.textBaseline='top';
- ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(3,3,92,30);ctx.fillStyle='#fff';
+ ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(3,3,92,42);ctx.fillStyle='#fff';
  if(ship.type==='drakar'){ctx.fillText('ROMP',6,6);bar(42,6,50,ship.hull/100,ship.hull>50?'#00a800':ship.hull>25?'#f8b800':'#d82800');}
  else{ctx.fillText('BOUW',6,6);bar(42,6,50,ship.hull/40,'#ac7c00');}
  ctx.drawImage(img.logs,0,0,12,8,6,19,12,8);ctx.fillStyle='#fff';ctx.fillText(''+wood,20,19);
  ctx.fillStyle='#000';ctx.beginPath();ctx.arc(55,23,5,0,7);ctx.fill();ctx.fillStyle='#f8b800';ctx.beginPath();ctx.arc(55,23,4,0,7);ctx.fill();ctx.fillStyle='#fce0a8';ctx.fillRect(53,21,1,2);
  ctx.fillStyle='#fff';ctx.fillText(''+gold,63,19);
+ ctx.drawImage(img.mini,0,8,7,8,7,32,7,8);ctx.fillStyle=crew.length?'#3cbcfc':'#d82800';ctx.fillText('CREW '+crew.length,20,32);
  const wx=W-46;ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(wx,3,43,30);ctx.fillStyle='#fff';ctx.fillText('WIND',wx+3,6);
  ctx.save();ctx.translate(wx+33,22);ctx.rotate(windA);ctx.fillStyle='#a4e4fc';ctx.fillRect(-6,-1,9,2);ctx.beginPath();ctx.moveTo(6,0);ctx.lineTo(1,-4);ctx.lineTo(1,4);ctx.fill();ctx.restore();
  for(let i=0;i<3;i++){ctx.fillStyle=i<ship.sail?'#d82800':'#283a7a';ctx.fillRect(wx+4+i*6,18,4,10);}
@@ -278,7 +294,7 @@ function hud(){ctx.font='8px "Press Start 2P", monospace';ctx.textBaseline='top'
  // speer-cooldown
  if(ship.type==='drakar'){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(100,3,56,11);ctx.fillStyle='#fff';ctx.fillText('SPEER',103,5);bar(100,15,54,1-ship.fireCd,'#f8b800');}
  let msg='';const nearDock=!ship.dock&&islands.some(s=>sdist(berth(s,ship.type),ship)<60);
- if(ship.dock&&ship.dockT>=1)msg=ship.type==='roeiboot'?'R: BOUWEN  W: LOS':(ship.hull<100?'R: REPAREER  W: LOS':'AANGEMEERD  W: UITVAREN');
+ if(ship.dock&&ship.dockT>=1)msg=ship.type==='roeiboot'?'R: BOUWEN  W: LOS':(ship.hull<100?'R: REPAREER  W: LOS':crew.length<CREW_MAX?'C: CREW '+CREW_PRIJS+'G  W: UIT':'AANGEMEERD  W: UITVAREN');
  else if(nearDock&&Math.abs(ship.speed)>DOCK_V)msg='STRIJK ZEIL: AANMEREN';
  else if(keys.repair&&!nearLand())msg='VAAR NAAR EEN EILAND';else if(ship.type==='roeiboot'&&nearLand())msg='HOUD R: DRAKAR BOUWEN';else if(keys.repair&&wood<=0)msg='GEEN HOUT MEER';
  if(msg){ctx.fillStyle='rgba(0,0,0,.7)';ctx.fillRect(20,H-56,216,12);ctx.fillStyle="#f8b800";ctx.textAlign="center";ctx.fillText(msg,128,H-54);ctx.textAlign='left';}
