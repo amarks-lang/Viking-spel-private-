@@ -119,8 +119,6 @@ function nearestNpc(){let best=null,bd=22;
 
 function update(dt){
  const p=player;tijd+=dt;
- // health zakt langzaam: eten regelen!
- stand.health=Math.max(0,stand.health-dt/3);
  const actie=actieDruk;actieDruk=false;
  if(actie&&p.chop===0){const n=nearestNpc();
   if(n){bericht={naam:n.naam,tekst:n.praat(n),t:5,x:n.x,y:n.y};if(n.x!==p.x)p.face=n.x>p.x?1:-1;}
