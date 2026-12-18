@@ -33,6 +33,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .run{width:64px;height:64px;border-radius:50%}
 .run[aria-pressed="true"]{background:var(--gold);color:#000;border-color:#ac7c00}
 .side{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+[hidden]{display:none!important}
 .opts{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
 .opts input{accent-color:var(--gold);width:18px;height:18px}
 .help{width:100%;max-width:768px;font-size:13px;color:var(--dim);line-height:1.6;margin:0}
@@ -56,12 +57,15 @@ button.klein{font-size:9px;padding:8px 10px}
     <label class="opts"><input type="checkbox" id="slow"> Slow-motion</label>
     <label class="opts"><input type="checkbox" id="gratis"> Gratis bouwen</label>
     <label class="opts"><input type="checkbox" id="kapot"> Drakar kapot</label>
+    <label class="opts gevecht" hidden><input type="checkbox" id="onkwetsbaar"> Onkwetsbaar</label>
+    <button id="barbaren" class="klein gevecht" hidden>BARBAREN TERUG</button>
+    <button id="heel" class="klein gevecht" hidden>HEALTH VOL</button>
     <button id="nieuwbos" class="klein">NIEUW BOS</button>
     <button id="bkaart" class="klein kaartknop" aria-label="Kaart openen of sluiten">KAART</button>
     <div class="acts"><button id="brun" class="run" aria-pressed="false">REN</button><button id="bc" class="chop" data-k="chop">ACTIE</button></div>
   </div>
 </div>
-<p class="help">Lopen met <kbd>←↑↓→</kbd> of <kbd>WASD</kbd> (twee tegelijk is schuin), sprinten met <kbd>SHIFT</kbd>. Met <kbd>SPATIE</kbd> (of ACTIE) praat je met dorpelingen, bouw je bij een bouwbord, en anders hak je: bomen geven <b>hout</b>, rotsblokken geven <b>steen</b>. Bij elke bouwplaats staat een bord met wat het kost: jij kiest wat je bouwt. Je begint zonder crew, en pas als je een hut bouwt is er plek om crew in te huren. Het dorp ligt op een groot eiland, met bossen die elke keer anders zijn (NIEUW BOS maakt een nieuw eiland). Langs de kust kun je door het ondiepe water waden, en het pad naar het zuiden brengt je naar de steiger met je drakar. Pas op voor <b>wolven</b> in het bos: ze jagen in roedels, maar in het dorp ben je veilig en met sprinten ben je sneller. Na drie bijlslagen is een wolf verslagen, en hij laat zijn <b>huid</b> achter. De <b>hoofdman</b> geeft opdrachten voor goud: huiden brengen, een <b>ruïne</b> vrijmaken van draugr, een <b>vijandig dorp</b> verslaan, de trol in de <b>grot</b> en de wolvenleider. Een grot loop je in door de opening; naar beneden lopen brengt je weer buiten. In het bos wonen ook everzwijnen, beren, rovers (die je hout stelen), raven en 's nachts bosgeesten. Kisten open je met ACTIE als de plek vrij is. <span id="zaadje"></span> Met <kbd>M</kbd> of KAART open je de <b>kaart</b>: alleen waar je al bent geweest is hij ingetekend (het spel staat stil zolang de kaart open is).</p>
+<p class="help">Lopen met <kbd>←↑↓→</kbd> of <kbd>WASD</kbd> (twee tegelijk is schuin), sprinten met <kbd>SHIFT</kbd>. Met <kbd>SPATIE</kbd> (of ACTIE) praat je met dorpelingen, bouw je bij een bouwbord, en anders hak je: bomen geven <b>hout</b>, rotsblokken geven <b>steen</b>. Bij elke bouwplaats staat een bord met wat het kost: jij kiest wat je bouwt. Je begint zonder crew, en pas als je een hut bouwt is er plek om crew in te huren. Het dorp ligt op een groot eiland, met bossen die elke keer anders zijn (NIEUW BOS maakt een nieuw eiland). Langs de kust kun je door het ondiepe water waden, en het pad naar het zuiden brengt je naar de steiger met je drakar. Pas op voor <b>wolven</b> in het bos: ze jagen in roedels, maar in het dorp ben je veilig en met sprinten ben je sneller. Na drie bijlslagen is een wolf verslagen, en hij laat zijn <b>huid</b> achter. De <b>hoofdman</b> geeft opdrachten voor goud: huiden brengen, een <b>ruïne</b> vrijmaken van draugr, een <b>vijandig dorp</b> verslaan, de trol in de <b>grot</b> en de wolvenleider. Een grot loop je in door de opening; naar beneden lopen brengt je weer buiten. In het bos wonen ook everzwijnen, beren, rovers (die je hout stelen), raven en 's nachts bosgeesten. Kisten open je met ACTIE als de plek vrij is. Pas op: als je <b>flauwvalt</b> ben je alles kwijt wat je bij je draagt (hout, steen, goud, huiden). Bouw daarom een <b>opslag</b>: met ACTIE voor de deur leg je alles erin, en wat erin ligt gebruik je gewoon om te bouwen, te repareren, crew in te huren of eten te kopen. Je health zakt niet vanzelf, alleen als je geraakt wordt; eten bij de kraam en zwijnenvlees maken je weer beter. <span id="zaadje"></span> Met <kbd>M</kbd> of KAART open je de <b>kaart</b>: alleen waar je al bent geweest is hij ingetekend (het spel staat stil zolang de kaart open is).</p>
 
 
 <script>
@@ -154,10 +158,13 @@ const IMG={sheet:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAADYCAYAAAC3
  plekken:'data:image/png;base64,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',buit:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAKCAYAAABL91sEAAACsUlEQVR4nMWXP2vbQBjGfy5augSyhRLIlM2D9QkyJGMGDV2M0VjIkMFDxnyEDv4A3UywIR0O3KnIBg+dOiSDyNLJxXgt6ZIhB5dBd+qddJIvkKQPmBPSc++997x/7gz/AVLKjZRy80rmlef3mlCVsfZ9MBg0+tN5YScabRrBoyj60PQcYLt1DUCd9dwXv/7AfNU45zm2vetJKYmiCDNW5qvpdMp6vWZ/fx+A2WzG1dVVyYtCF2pxTE2nU9t4jRuS7VLKjRWEUpgkSWpcIUQ14ArgrFcIXsXxAcxXpU3jm1qlRw7ver7kYlPutW3PJULEB8qxNt+QK87ZUFmWcXJy4nPIWSSOYwBvEIy4djBs0a33KkkSut0ueZ5zfn7uLLhYLOh2uwDkeY4QQh0fwOFuIf6neM/h/1g/8Cjvy++6GtQqPeLh59Lhnu4U48UGNR6PSdO0NfGklGZvJghevugNSW5HXiPvjCFtrLF/ZlkGbsk64hvEccxgMKhygVqWOy3IQkcI4XW2AR0taii84gN8+wvD34UW/X6f8XjcaMNkvcl8TwWUSG5HiN7QaygCGH0s+tPnZM9LMtCV0Mp5K+jsD+Zb2d+KyWQCQL/ft1/bbamp5TS2q7YKiACGX4ss1kZryHQXqIo/m83KthOCasZXK8KHxWIRbB+KlrMN1/Nl2W5snO7A++9fuJ4vmQBpmsK/bHdaDs84rE0FJLejWpuOKMqn9QyAUnwn4tqIE4SbmxvnlDfYdguy17u8vCTPcwDu7u5C98nhLjzK+220jj5ovUHQBzEU4ne0n8rK+treQtBaAVsMdhoOYLCCYOATv0FoqhzzHNpekiRBCKGabj9V6NsQWEGo4qLw0rnNeK6aL4Y3+x9gI/DuH+KbAkfYVmieI66H1tQFgq+mZo6+jHhhEvUJVuSU3xw+FaAAAAAASUVORK5CYII='};
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=cv.width,H=cv.height;            // beeld 256x176
+// ?gevecht in de URL: het testveld gevecht. Een kleiner eiland met naast ons dorp één klein barbarendorp, zonder wolven, ruïnes en grotten.
+const GEVECHT=new URLSearchParams(location.search).has('gevecht');
 // De wereld is één groot eiland: het land (LW x LH) met een rand zee van ZEE px eromheen.
-const LW=1400,LH=1040,ZEE=120,WW=LW+2*ZEE,WH=LH+2*ZEE;   // wereld, de camera volgt de speler
+const LW=GEVECHT?1000:1400,LH=GEVECHT?640:1040,ZEE=120,WW=LW+2*ZEE,WH=LH+2*ZEE;   // wereld, de camera volgt de speler
 const DX=(LW-400)/2+ZEE,DY=(LH-288)/2+ZEE;              // het dorp (400x288) ligt in het midden
 const DORP={x:LW/2+ZEE,y:LH/2+ZEE,rx:240,ry:175};   // open plek rond het dorp: hier groeit geen bos
+const BARBAREN=GEVECHT?{x:DORP.x+330,y:DORP.y-50}:null;   // testveld gevecht: hier ligt het barbarendorp
 const img={};let loaded=0;const NIMG=Object.keys(IMG).length;
 for(const k in IMG){img[k]=new Image();img[k].onload=()=>{if(++loaded===NIMG)requestAnimationFrame(loop)};img[k].src=IMG[k];}
 const FONT='8px "Press Start 2P", monospace',KLEIN='6px "Press Start 2P", monospace';
@@ -219,7 +226,8 @@ const kust=new Uint8Array(WW*WH);
   // hoogte: aflopend naar de rand, met grote en kleine ruis (schiereilanden, baaien) en altijd land rond het dorp
   const wx=x+170*(ruis(x/260,y/260,ZAAD+21)-0.5),wy=y+170*(ruis(x/260+9,y/260,ZAAD+22)-0.5);   // vervormd: geen ronde vormen
   const v=1.05-r*r*1.25+1.0*(fbm(wx/280,wy/280,ZAAD+11)-0.5)+0.28*(ruis(x/80,y/80,ZAAD+12)-0.5)+0.04*(ruis(x/14,y/14,ZAAD+13)-0.5)
-   +0.7*Math.max(0,1-dorpAfst(x,y)/1.7)-(r>0.97?(r-0.97)*8:0);
+   +0.7*Math.max(0,1-dorpAfst(x,y)/1.7)-(r>0.97?(r-0.97)*8:0)
+   +(BARBAREN?0.8*Math.max(0,1-Math.hypot((x-BARBAREN.x)/170,(y-BARBAREN.y)/120)):0);   // testveld gevecht: ook land rond het barbarendorp
   kust[y*WW+x]=v>T+0.03?LAND:v>T?STRAND:v>T-0.05?ONDIEP:ZDIEP;}
  // losse stukjes land die niet aan het eiland vastzitten worden ondiepe zandbanken
  const vast=new Uint8Array(WW*WH),st=[Math.round(DORP.y)*WW+Math.round(DORP.x)];vast[st[0]]=1;
@@ -232,7 +240,7 @@ const kustAt=(x,y)=>{x=Math.round(x);y=Math.round(y);return x<0||y<0||x>=WW||y>=
 const binnen=(x,y,m)=>kustAt(x,y)===LAND&&kustAt(x-m,y)===LAND&&kustAt(x+m,y)===LAND&&kustAt(x,y-m*0.7)===LAND&&kustAt(x,y+m*0.7)===LAND;
 
 // --- beek: ontspringt in het noorden van het eiland en stroomt naar zee, links of rechts van het dorp
-const beekX0=rnd()<0.5?ZEE+LW*0.13+rnd()*LW*0.1:WW-ZEE-LW*0.13-rnd()*LW*0.1,beekF=rnd()*6;
+const beekX0=rnd()<0.5||GEVECHT?ZEE+LW*0.13+rnd()*LW*0.1:WW-ZEE-LW*0.13-rnd()*LW*0.1,beekF=rnd()*6;
 const cxAt=y=>beekX0+22*Math.sin(y/46+beekF)+9*Math.sin(y/17+beekF*2);
 let BRON=0;while(BRON<WH-1&&!binnen(cxAt(BRON),BRON,30))BRON++;BRON+=30;   // de bron ligt een stuk landinwaarts
 const WL=[],WR=[];for(let y=0;y<WH;y++){const c=cxAt(y),b=y<BRON?-1:Math.min(1,(y-BRON)/24);   // bij de bron is de beek nog smal
@@ -297,7 +305,7 @@ for(let i=0;i<6000&&rocks.length<80;i++){
 for(let i=rocks.length-1;i>=0;i--)if(opWerf(rocks[i].x,rocks[i].y,8))rocks.splice(i,1);
 // open plekken voor later: ruïnes en vijandige dorpen. Hier groeit geen bos en ligt geen hol.
 const PLEKKEN=[];
-for(let i=0;i<4000&&PLEKKEN.length<4;i++){const x=60+rnd()*(WW-120),y=60+rnd()*(WH-120);
+for(let i=0;i<4000&&PLEKKEN.length<(GEVECHT?0:4);i++){const x=60+rnd()*(WW-120),y=60+rnd()*(WH-120);
  if(!binnen(x,y,70)||dorpAfst(x,y)<1.9||bijWater(x,y,40)||opPad(x,y,30)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<220)continue;
  if(PLEKKEN.some(q=>Math.hypot(q.x-x,q.y-y)<340))continue;PLEKKEN.push({x:Math.round(x),y:Math.round(y),r:50});}
 for(const q of PLEKKEN){for(let i=trees.length-1;i>=0;i--)if(Math.hypot(trees[i].x-q.x,(trees[i].y-q.y)*1.3)<q.r)trees.splice(i,1);
@@ -306,7 +314,7 @@ for(const q of PLEKKEN){for(let i=trees.length-1;i>=0;i--)if(Math.hypot(trees[i]
 {const kand=[];for(let i=0;i<900;i++){const x=40+rnd()*(WW-80),y=50+rnd()*(WH-90);
   if(!binnen(x,y,50)||dorpAfst(x,y)<1.5||bijWater(x,y,20)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<200||PLEKKEN.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+90))continue;kand.push({x,y,n:dicht(x,y)});}
  kand.sort((a,b)=>b.n-a.n);
- for(const k of kand){if(holen.length>=5)break;if(holen.some(h=>Math.hypot(h.x-k.x,h.y-k.y)<180))continue;holen.push(k);}
+ for(const k of kand){if(holen.length>=(GEVECHT?0:5))break;if(holen.some(h=>Math.hypot(h.x-k.x,h.y-k.y)<180))continue;holen.push(k);}
  // rond het hol een open plekje, zodat de wolven kunnen bewegen
  for(const h of holen)for(let i=trees.length-1;i>=0;i--)if(Math.hypot(trees[i].x-h.x,(trees[i].y-h.y)*1.3)<30)trees.splice(i,1);}
 
@@ -366,7 +374,24 @@ const npcVoet=n=>({x:n.x-5,y:n.y-3,w:10,h:4});
 const START={x:DORP.x,y:DORP.y-30};
 const player={x:START.x,y:START.y,dir:'down',face:1,moving:false,t:0,chop:0,hit:false,hurt:0,flauw:0};
 const SPEED=48,SPRINT=1.8;
-const stand={hout:0,steen:0,goud:10,crew:0,health:70};
+const stand=GEVECHT?{hout:12,steen:6,goud:30,crew:0,health:100}:{hout:0,steen:0,goud:10,crew:0,health:70};
+if(GEVECHT)for(const id of['opslag','kraam'])gebouw(id).klaar=true;   // testveld gevecht: opslag en kraam staan er al
+
+// --- de opslag: wat je bij je draagt ben je kwijt als je flauwvalt. Wat in de opslag ligt, is veilig in het dorp.
+// Bouwen, repareren, crew inhuren, eten kopen en opdrachten betalen gaat eerst met wat je bij je hebt en dan uit de opslag.
+const opslag={hout:0,steen:0,goud:0,huid:0,vacht:0};
+const DRAAG=['hout','steen','goud','huid','vacht'];
+const DRAAGNAAM={hout:'hout',steen:'steen',goud:'goud',huid:'wolvenhuid',vacht:'berenvacht'};
+const lijstTekst=o=>DRAAG.filter(m=>o[m]>0).map(m=>o[m]+' '+DRAAGNAAM[m]+(o[m]>1&&m==='huid'?'en':o[m]>1&&m==='vacht'?'en':'')).join(', ');
+const heb=m=>(stand[m]||0)+(gebouw('opslag').klaar?opslag[m]||0:0);
+function neem(m,n){const a=Math.min(stand[m]||0,n);stand[m]-=a;opslag[m]-=n-a;}
+function bijOpslag(){const g=gebouw('opslag');return g.klaar&&Math.hypot(g.x-player.x,(g.y+2-player.y)*1.4)<18;}
+function opslaan(){const mee={};for(const m of DRAAG){mee[m]=stand[m]||0;opslag[m]+=mee[m];stand[m]=0;}
+ const t=lijstTekst(mee),inh=lijstTekst(opslag);
+ if(t){zweef('OPGESLAGEN','#b8f818');shake=0.05;}
+ return{naam:'Opslag',tekst:(t?`Je legt ${t} in de opslag. `:'Je hebt niets bij je om op te slaan. ')+(inh?`In de opslag ligt nu: ${inh}. Dit ben je niet kwijt als je flauwvalt.`:'De opslag is nog leeg.')};}
+// flauwvallen: alles wat je bij je draagt ben je kwijt
+function verliesAlles(){const weg={};for(const m of DRAAG){weg[m]=stand[m]||0;stand[m]=0;}return lijstTekst(weg);}
 const logs=[],parts=[],floats=[],leaves=[],steps=[],rook=[],ripples=[],splash=[];
 let stepDist=0,stepSide=1,rookT=0,tijd=0,flowT=0,rippleT=0,wetT=0,shake=0;
 let bericht=null;   // {naam, tekst, t, x, y}
@@ -375,18 +400,18 @@ let bericht=null;   // {naam, tekst, t, x, y}
 function hoofdman(){return opdrachtHoofdman();}
 function huur(n){
  if(stand.crew>=maxCrew())return `Ik wil wel mee, maar waar moet ik slapen? Bouw eerst een hut, dan is er plek voor crew.`;
- if(stand.goud>=n.prijs){stand.goud-=n.prijs;stand.crew++;n.weg=true;zweef('+1 crew','#3cbcfc');return `Ik vaar met je mee! (-${n.prijs} goud)`;}
+ if(heb('goud')>=n.prijs){neem('goud',n.prijs);stand.crew++;n.weg=true;zweef('+1 crew','#3cbcfc');return `Ik vaar met je mee! (-${n.prijs} goud)`;}
  return `Huur mij in voor ${n.prijs} goud. Dan vaar ik met je mee.`;}
 function kraam(){
  if(stand.health>=100)return 'Je zit vol! Kom terug als je honger hebt.';
- if(stand.goud>=5){stand.goud-=5;stand.health=Math.min(100,stand.health+25);zweef('+25 health','#f87858');return 'Hier, verse vis en brood. Eet smakelijk! (-5 goud)';}
+ if(heb('goud')>=5){neem('goud',5);stand.health=Math.min(100,stand.health+25);zweef('+25 health','#f87858');return 'Hier, verse vis en brood. Eet smakelijk! (-5 goud)';}
  return 'Eten kost 5 goud. Doe een opdracht voor de hoofdman, of zoek buit in ruines en grotten.';}
 function zweef(t,c,x=player.x,y=player.y-26){floats.push({x,y,t:1.2,tekst:t,c});}
 function bouwen(g){const v={g,kosten:g.kosten};
  const gratis=document.getElementById('gratis').checked,k=v.kosten||{};
- const tekort=Object.entries(k).filter(([m,n])=>stand[m]<n);
- if(!gratis&&tekort.length)return {naam:'Bouwbord',tekst:`Hier kan een ${BOUW[v.g.s].naam.toLowerCase()} komen${crewTekst(g)}. Nodig: ${kostTekst(k)}. Je mist nog ${tekort.map(([m,n])=>(n-stand[m])+' '+m).join(' en ')}.`};
- if(!gratis)for(const[m,n]of Object.entries(k))stand[m]-=n;
+ const tekort=Object.entries(k).filter(([m,n])=>heb(m)<n);
+ if(!gratis&&tekort.length)return {naam:'Bouwbord',tekst:`Hier kan een ${BOUW[v.g.s].naam.toLowerCase()} komen${crewTekst(g)}. Nodig: ${kostTekst(k)}. Je mist nog ${tekort.map(([m,n])=>(n-heb(m))+' '+m).join(' en ')}.`};
+ if(!gratis)for(const[m,n]of Object.entries(k))neem(m,n);
  v.g.bouw=BOUWTIJD;return {naam:'Bouwbord',tekst:`Je bouwt een ${BOUW[v.g.s].naam.toLowerCase()}!${g.crew?` Er is straks plek voor ${g.crew} crew meer.`:''}`};}
 
 // ============================================================ VIJANDEN
@@ -446,7 +471,7 @@ function raakWolf(w){if(w.dood>0||w.weg>0)return;w.hp--;w.flash=0.3;shake=0.1;
  if(w.hp<=0){sterf(w);
   for(const o of vijanden)if(o!==w&&o.hol===w.hol&&o.dood===0&&o.weg<=0&&(o.st==='jacht'||o.st==='alarm')&&Math.random()<0.5){o.st='terug';o.t=0;} // soms schrikt de roedel
  } else {w.st='afstand';w.t=0.45;}}
-function raakSpeler(dmg,bron){const p=player;stand.health=Math.max(0,stand.health-dmg);p.hurt=0.9;shake=0.25;zweef('-'+dmg,'#f83800');
+function raakSpeler(dmg,bron){const p=player;if(onkwetsbaar())dmg=0;stand.health=Math.max(0,stand.health-dmg);p.hurt=0.9;shake=0.25;zweef('-'+dmg,'#f83800');
  const a=Math.atan2(p.y-bron.y,p.x-bron.x);for(let i=0;i<10;i++){const nx=p.x+Math.cos(a)*1.4,ny=p.y+Math.sin(a)*1.4;if(!blocked(nx,ny)){p.x=nx;p.y=ny;}}}
 
 // ============================================================ INVOER (zelfde als het testveld lopen)
@@ -562,9 +587,9 @@ function werfActie(){if(boot.bouw>0)return{tekst:'Er wordt hard getimmerd...'};
   for(let i=0;i<24;i++)splash.push({x:DRAKAR.x+(Math.random()*30-15),y:DRAKAR.y-2,vx:(Math.random()*2-1)*50,vy:-40-Math.random()*60,life:0.7});
   ripples.push({x:DRAKAR.x,y:DRAKAR.y,r:4,life:1},{x:DRAKAR.x-10,y:DRAKAR.y-4,r:2,life:1});zweef('TE WATER!','#3cbcfc');
   return{tekst:'Hij drijft! Je drakar ligt nu aan de steiger. Huur crew in bij het langhuis, dan gaan ze mee aan boord.'};}
- const f=DRAKAR_BOUW[boot.fase+1],gratis=document.getElementById('gratis').checked,tekort=Object.entries(f.kosten).filter(([m,n])=>stand[m]<n);
- if(!gratis&&tekort.length)return{tekst:`Hier bouw je je drakar. Nu nodig voor ${f.naam}: ${kostTekst(f.kosten)}. Je mist nog ${tekort.map(([m,n])=>(n-stand[m])+' '+m).join(' en ')}.`};
- if(!gratis)for(const[m,n]of Object.entries(f.kosten))stand[m]-=n;
+ const f=DRAKAR_BOUW[boot.fase+1],gratis=document.getElementById('gratis').checked,tekort=Object.entries(f.kosten).filter(([m,n])=>heb(m)<n);
+ if(!gratis&&tekort.length)return{tekst:`Hier bouw je je drakar. Nu nodig voor ${f.naam}: ${kostTekst(f.kosten)}. Je mist nog ${tekort.map(([m,n])=>(n-heb(m))+' '+m).join(' en ')}.`};
+ if(!gratis)for(const[m,n]of Object.entries(f.kosten))neem(m,n);
  boot.bouw=BOOT_BOUWTIJD;return{tekst:f.tekst+(boot.fase+2===DRAKAR_BOUW.length?' Nu kan hij te water!':` (fase ${boot.fase+2} van ${DRAKAR_BOUW.length})`)};}
 function drakarActie(){const n=stand.crew;
  if(boot.romp<100)return{tekst:`Je drakar is ${boot.romp<=30?'zwaar beschadigd: de mast is afgebroken en hij maakt water':'beschadigd'}. Houd ACTIE ingedrukt om hem te repareren: 1 hout per +5. (Romp ${boot.romp}/100)`};
@@ -579,8 +604,8 @@ function updateBoot(dt){
  // repareren: ACTIE ingedrukt houden bij de drakar
  if(keys.chop&&bijDrakar()&&boot.romp<100&&player.flauw===0){boot.repT+=dt;
   if(boot.repT>0.3){boot.repT=0;const gratis=document.getElementById('gratis').checked;
-   if(!gratis&&stand.hout<=0){if(!bericht)bericht={naam:'Drakar',tekst:'Je hebt geen hout meer. Hak eerst een paar bomen om.',t:3,x:player.x,y:player.y};}
-   else{if(!gratis)stand.hout--;boot.romp=Math.min(100,boot.romp+5);
+   if(!gratis&&heb('hout')<=0){if(!bericht)bericht={naam:'Drakar',tekst:'Je hebt geen hout meer. Hak eerst een paar bomen om.',t:3,x:player.x,y:player.y};}
+   else{if(!gratis)neem('hout',1);boot.romp=Math.min(100,boot.romp+5);
     floats.push({x:DRAKAR.x,y:DRAKAR.y-30,t:0.7,tekst:'+5',c:'#b8f818'});
     for(let i=0;i<4;i++)parts.push({x:DRAKAR.x+(Math.random()*20-10),y:DRAKAR.y-8-Math.random()*6,vx:(Math.random()*2-1)*30,vy:-30,life:0.4,c:'#c48848'});
     if(boot.romp>=100)zweef('ROMP HEEL!','#b8f818');}}}
@@ -606,21 +631,22 @@ function drawWerf(){const x=WERF.x,y=WERF.y;
 // ============================================================ UPDATE
 function update(dt){
  const p=player;tijd+=dt;flowT+=dt;
- stand.health=Math.max(0,stand.health-dt/3);   // health zakt langzaam: eten regelen!
  if(p.hurt>0)p.hurt-=dt;if(shake>0)shake-=dt;
  // flauwgevallen: je wordt wakker in het dorp
- if(stand.health<=0&&p.flauw===0){p.flauw=2.2;p.chop=0;bericht=null;}
+ if(stand.health<=0&&p.flauw===0){p.flauw=2.2;p.chop=0;bericht=null;p.kwijt=verliesAlles();}
  if(p.flauw>0){p.flauw-=dt;if(p.flauw<=0){p.flauw=0;scene=null;schoten.length=0;p.x=START.x;p.y=START.y;p.dir='down';stand.health=50;
-   bericht={naam:'Runenmeester',tekst:'Je bent flauwgevallen en we hebben je naar het dorp gedragen. Eet wat en pas op voor de wolven!',t:6,x:p.x,y:p.y};}}
+   bericht={naam:'Runenmeester',tekst:'Je bent flauwgevallen en we hebben je naar het dorp gedragen.'+(p.kwijt?` Alles wat je bij je had ben je kwijt: ${p.kwijt}.`:'')+
+    (gebouw('opslag').klaar?' Leg je spullen in de opslag, dan zijn ze veilig.':' Bouw een opslag, dan kun je je spullen veilig in het dorp bewaren.'),t:8,x:p.x,y:p.y};}}
  const actie=actieDruk&&p.flauw===0;actieDruk=false;
  if(actie&&p.chop===0){const n=nearestNpc(),v=bijBord();
   if(n){bericht={naam:n.naam,tekst:n.praat(n),t:5,x:n.x,y:n.y};if(n.x!==p.x)p.face=n.x>p.x?1:-1;}
   else if(v){bericht={...bouwen(v),t:5,x:p.x,y:p.y};}
   else if(bijKist()){bericht={...openKist(bijKist()),t:5,x:p.x,y:p.y};}
+  else if(bijOpslag()){bericht={...opslaan(),t:6,x:p.x,y:p.y};}
   else if(bijWerf()){bericht={naam:'Scheepswerf',...werfActie(),t:5,x:p.x,y:p.y};}
   else if(bijDrakar()){bericht={naam:'Drakar',...drakarActie(),t:5,x:p.x,y:p.y};}
   else{p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}}
- else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()&&!bijWerf()&&!bijKist()){p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}
+ else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()&&!bijWerf()&&!bijKist()&&!bijOpslag()){p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}
  if(p.chop>0){p.chop+=dt;if(p.chop>0.15&&!p.hit){p.hit=true;hak();}if(p.chop>0.38){p.chop=0;p.hit=false;}}
  let dx=0,dy=0;
  if(p.chop===0&&p.flauw===0){if(keys.left)dx--;if(keys.right)dx++;if(keys.up)dy--;if(keys.down)dy++;}
@@ -802,6 +828,9 @@ function wolkje(x,y){x=Math.round(x);y=Math.round(y+Math.sin(tijd*6));
  ctx.fillStyle='#fcfcfc';ctx.fillRect(x-1,y+5,2,2);ctx.fillStyle='#000';ctx.fillRect(x-2,y+6,1,1);}
 function hint(){if(bericht)return;const n=nearestNpc();if(n){wolkje(n.x,n.y-28);return;}
  const k=bijKist();if(k){wolkje(k.x,k.y-20);return;}
+ if(bijOpslag()){const g=gebouw('opslag'),t=DRAAG.some(m=>stand[m]>0)?'ACTIE: SPULLEN OPSLAAN':'OPSLAG: '+(lijstTekst(opslag)||'LEEG').toUpperCase();
+  ctx.font=KLEIN;ctx.textAlign='center';const w=ctx.measureText(t).width+6;ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(Math.round(g.x-w/2),g.y-66,w,10);
+  ctx.fillStyle='#fcfcfc';ctx.textBaseline='top';ctx.fillText(t,g.x,g.y-64);ctx.textAlign='left';return;}
  const bh=bootHint();if(bh){ctx.font=KLEIN;ctx.textAlign='center';const w=ctx.measureText(bh.t).width+6;
   ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(Math.round(bh.x-w/2),bh.y,w,10);ctx.fillStyle='#fcfcfc';ctx.textBaseline='top';ctx.fillText(bh.t,bh.x,bh.y+2);ctx.textAlign='left';return;}
  const v=bijBord();if(v){const b=bordPos(v);ctx.font=KLEIN;ctx.textAlign='center';const t=(BOUW[v.s].naam+': '+kostTekst(v.kosten)+(v.crew?' +'+v.crew+' CREW':'')).toUpperCase();
@@ -928,7 +957,8 @@ function vlekGrond(p,kleuren,f=0.7,n=900){for(let i=0;i<n;i++){const a=rnd()*6.2
  if(kustAt(x,y)!==LAND)continue;grond2.fillStyle=kleuren[i%kleuren.length];grond2.fillRect(x,y,2+(i%3),1+(i%2));}}
 
 // --- vijandige dorpen: palissade met een poort naar ons dorp, twee hutten, een vaandel en een kist met buit
-for(let n=0;n<2;n++){const p=zoekPlek(72,1.6);if(!p)break;
+// in het testveld gevecht is er één, op een vaste plek naast ons dorp (BARBAREN)
+for(let n=0;n<(GEVECHT?1:2);n++){const p=GEVECHT?{...BARBAREN,r:72}:zoekPlek(72,1.6);if(!p)break;
  Object.assign(p,{soort:'dorp',naam:'VIJANDIG DORP',leden:[],vrij:false});plekken.push(p);ruimOp(p,0.62);
  // aangestampte aarde
  grond2.fillStyle='#c48848';grond2.beginPath();grond2.ellipse(p.x,p.y,p.r-6,(p.r-6)*0.62,0,0,7);grond2.fill();
@@ -944,7 +974,7 @@ for(let n=0;n<2;n++){const p=zoekPlek(72,1.6);if(!p)break;
 
 // --- ruïnes: zuilen en muren rond een grafheuvel; de draugr laten hem pas los als ze verslagen zijn
 const bosRijk=(x,y)=>dicht(x,y)>BOSDREMPEL;
-for(let n=0;n<2;n++){const p=zoekPlek(52,1.5,bosRijk);if(!p)break;
+for(let n=0;n<(GEVECHT?0:2);n++){const p=zoekPlek(52,1.5,bosRijk);if(!p)break;
  Object.assign(p,{soort:'ruine',naam:'RUINE',leden:[],vrij:false});plekken.push(p);ruimOp(p);
  vlekGrond(p,['#a8a8a8','#7c7c7c','#bcbcbc','#5c5c5c'],0.7,500);
  zetStuk('grafheuvel',p.x,p.y-4,[34,8]);
@@ -982,7 +1012,7 @@ function maakGrot(id,naam){const w=360,h=270,mask=new Uint8Array(w*h);
 const vloerPunt=(g,x0,y0,r)=>{for(let i=0;i<200;i++){const x=x0+(rnd()*2-1)*r,y=y0+(rnd()*2-1)*r*0.7;
  if([[0,0],[-10,0],[10,0],[0,-4]].every(([a,b])=>g.mask[Math.round(y+b)*g.w+Math.round(x+a)]===1))return{x:Math.round(x),y:Math.round(y)};}return{x:x0,y:y0};};
 let trolRef=null;
-for(const[n,naam]of[[0,'TROLLENGROT'],[1,'SPINNENGROT']].map(([i,n])=>[i,n])){
+for(const[n,naam]of(GEVECHT?[]:[[0,'TROLLENGROT'],[1,'SPINNENGROT']])){
  const p=zoekPlek(40,1.4,rotsRijk);if(!p)break;
  const g=maakGrot(grotten.length,naam);Object.assign(g,{x:p.x,y:p.y+14,r:p.r});grotten.push(g);
  Object.assign(p,{soort:'grot',naam,leden:g.leden,grot:g});Object.defineProperty(p,'vrij',{get:()=>g.vrij});plekken.push(p);ruimOp(p);
@@ -1008,11 +1038,13 @@ function zoekVrij(test,minDorp=1.3){for(let i=0;i<3000;i++){const x=40+rnd()*(WW
  if(plekken.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+50))continue;
  if(trees.some(t=>Math.abs(t.x-x)<14&&Math.abs(t.y-y)<8))continue;return{x:Math.round(x),y:Math.round(y)};}return null;}
 const loof=(x,y)=>fbm(x/170+40,y/170,ZAAD+3)<0.5&&dicht(x,y)>BOSDREMPEL-0.05;
+if(!GEVECHT){   // geen losse vijanden in het testveld gevecht
 for(let i=0;i<4;i++){const q=zoekVrij(loof)||zoekVrij(bosRijk);if(q)nieuweVijand('zwijn',q.x,q.y);}
 for(let i=0;i<2;i++){const q=zoekVrij((x,y)=>dicht(x,y)>BOSDREMPEL+0.08,1.8)||zoekVrij(bosRijk,1.6);if(q)nieuweVijand('beer',q.x,q.y);}
 for(let i=0;i<3;i++){const q=zoekVrij((x,y)=>Math.abs(dicht(x,y)-BOSDREMPEL)<0.06,1.15);if(q)nieuweVijand('rover',q.x,q.y);}
 for(let i=0;i<2;i++){const q=zoekVrij((x,y)=>dicht(x,y)<BOSDREMPEL-0.1,1.3);if(q)for(let k=0;k<4;k++)nieuweVijand('raaf',q.x+k*6,q.y+(k%2)*5,{a:k*1.57});}
 for(let i=0;i<3;i++){const q=zoekVrij((x,y)=>dicht(x,y)>BOSDREMPEL+0.1,1.7)||zoekVrij(bosRijk,1.5);if(q)nieuweVijand('vaettr',q.x,q.y,{st:'slaap',alpha:0});}
+}
 
 // --- minikaart opnieuw (er zijn bomen weggehaald) met de plekken erop
 {const m=mini.getContext('2d');m.drawImage(grond,0,0,WW/MS,WH/MS);
@@ -1025,19 +1057,19 @@ for(let i=0;i<3;i++){const q=zoekVrij((x,y)=>dicht(x,y)>BOSDREMPEL+0.1,1.7)||zoe
 // Eén opdracht tegelijk; na de laatste kun je huiden blijven brengen. Pas ze hier aan (volgorde, beloning).
 const eerste=s=>plekken.find(p=>p.soort===s&&!p.vrij)||plekken.find(p=>p.soort===s);
 const OPDRACHTEN=[
- {tekst:()=>'Ons dorp heeft warme kleren nodig. Breng me 3 wolvenhuiden. De wolven huizen diep in het bos.',goud:40,klaar:()=>stand.huid>=3,betaal:()=>{stand.huid-=3;},hud:()=>`WOLVENHUIDEN ${Math.min(3,stand.huid)}/3`},
+ {tekst:()=>'Ons dorp heeft warme kleren nodig. Breng me 3 wolvenhuiden. De wolven huizen diep in het bos.',goud:40,klaar:()=>heb('huid')>=3,betaal:()=>neem('huid',3),hud:()=>`WOLVENHUIDEN ${Math.min(3,heb('huid'))}/3`},
  {wat:'ruine',tekst:p=>`In de oude ruine ${richting(p)} spoken draugr rond. Versla ze allemaal en maak de ruine vrij!`,goud:60,hud:p=>`RUINE VRIJMAKEN (${richting(p).split(' ')[2].toUpperCase()})`},
- {tekst:()=>'De winter wordt streng. Breng me 2 berenvachten. Beren zijn sterk: blijf niet stilstaan als ze opstaan!',goud:70,klaar:()=>stand.vacht>=2,betaal:()=>{stand.vacht-=2;},hud:()=>`BERENVACHTEN ${Math.min(2,stand.vacht)}/2`},
+ {tekst:()=>'De winter wordt streng. Breng me 2 berenvachten. Beren zijn sterk: blijf niet stilstaan als ze opstaan!',goud:70,klaar:()=>heb('vacht')>=2,betaal:()=>neem('vacht',2),hud:()=>`BERENVACHTEN ${Math.min(2,heb('vacht'))}/2`},
  {wat:'dorp',tekst:p=>`Het vijandige dorp ${richting(p)} plundert onze boten. Versla hun krijgers en boogschutters!`,goud:100,hud:p=>`VIJANDIG DORP (${richting(p).split(' ')[2].toUpperCase()})`},
  {wat:'trol',tekst:()=>`In de trollengrot ${trolRef?richting(grotten[trolRef.grot]):''} woont een trol die stenen gooit. Versla hem!`,goud:120,klaar:()=>!trolRef||trolRef.dood>0||trolRef.weg>0,hud:()=>'VERSLA DE TROL'},
  {wat:'leider',tekst:()=>`Diep in het bos ${leider?richting(holen[leider.hol]):''} jaagt de wolvenleider, groot en zilverwit. Versla hem en je bent een echte held!`,goud:150,klaar:()=>!leider||leider.dood>0||leider.weg>0,hud:()=>'VERSLA DE WOLVENLEIDER'},
-].filter(o=>!o.wat||o.wat==='trol'||o.wat==='leider'||eerste(o.wat));
+].filter(o=>GEVECHT?o.wat==='dorp':!o.wat||o.wat==='trol'||o.wat==='leider'||eerste(o.wat));
 let opdracht=0,opdrachtActief=false,opdrachtDoel=null;   // het doel ligt vast zodra je de opdracht krijgt
 const doelVan=o=>o.wat==='ruine'||o.wat==='dorp'?(opdrachtDoel||eerste(o.wat)):null;
 const opdrachtKlaar=o=>o.klaar?o.klaar():doelVan(o).vrij;
 function opdrachtHoofdman(){
  const o=OPDRACHTEN[opdracht];
- if(!o){if(stand.huid>=3){stand.huid-=3;stand.goud+=30;zweef('+30 goud','#f8b800');return 'Nog meer huiden! Hier is 30 goud.';}
+ if(!o){if(heb('huid')>=3){neem('huid',3);stand.goud+=30;zweef('+30 goud','#f8b800');return 'Nog meer huiden! Hier is 30 goud.';}
   return 'Je hebt al mijn opdrachten gedaan, held! Breng me nog eens 3 wolvenhuiden, dan krijg je 30 goud.';}
  const doel=doelVan(o);
  if(!opdrachtActief){opdrachtActief=true;opdrachtDoel=doel;return o.tekst(doel)+` Beloning: ${o.goud} goud.`;}
@@ -1302,5 +1334,21 @@ function plekKaart(g,s,ox,oy){const R=Math.round;
   else{g.fillRect(x-4,y-4,9,6);g.fillStyle='#7c7c7c';g.fillRect(x-3,y-3,7,4);g.fillStyle='#000';g.fillRect(x-1,y-1,3,3);}
   if(p.vrij){g.fillStyle='#f8b800';g.fillRect(x-1,y+3,3,1);}}
  if(leider&&leider.dood===0&&leider.weg<=0){const h=holen[leider.hol],x=R(ox+h.x*s),y=R(oy+h.y*s);g.fillStyle='#fcfcfc';g.fillRect(x-1,y-5,3,1);}}
+
+// ============================================================ TESTVELD GEVECHT (?gevecht)
+// Knoppen om snel te testen: barbaren terug, health vol en onkwetsbaar.
+function onkwetsbaar(){const c=document.getElementById('onkwetsbaar');return GEVECHT&&!!c&&c.checked;}
+function barbarenTerug(){for(const p of plekken)if(p.soort==='dorp'){p.vrij=false;
+ for(const w of p.leden){Object.assign(w,{x:w.hx,y:w.hy,hp:VIJAND[w.type].hp,st:'rust',t:0,dood:0,weg:0,flash:0,cd:0,moving:false});}}
+ for(const k of kisten)if(k.plek.soort==='dorp')k.open=false;schoten.length=0;zweef('DE BARBAREN ZIJN TERUG!','#f83800');}
+if(GEVECHT){document.title='Viking Testveld · Gevecht';
+ const h=document.querySelector('h1');if(h)h.textContent='VIKING GEVECHT';
+ for(const e of document.querySelectorAll('.gevecht'))e.hidden=false;
+ const help=document.querySelector('p.help');
+ if(help)help.innerHTML='Een klein eiland om te vechten. Rechts van ons dorp ligt een <b>barbarendorp</b> met 2 krijgers en 2 boogschutters. Hak met <kbd>SPATIE</kbd>: een krijger kan 6 klappen hebben, een boogschutter 3. Een klap onderbreekt hun aanval. In ons dorp ben je veilig. Versla ze allemaal, dan gaat de kist met 80 goud open. De <b>opslag</b> en de <b>kraam</b> staan er al: leg je spullen in de opslag (ACTIE voor de deur), want als je <b>flauwvalt</b> ben je alles kwijt wat je bij je hebt. Bij de kraam koop je eten voor health. BARBAREN TERUG zet het dorp opnieuw neer. <span id="zaadje"></span>';
+ document.getElementById('zaadje').textContent='(eiland nummer '+ZAAD+')';
+ document.getElementById('barbaren').addEventListener('click',e=>{e.preventDefault();barbarenTerug();});
+ document.getElementById('heel').addEventListener('click',e=>{e.preventDefault();stand.health=100;zweef('HEALTH VOL','#f87858');});
+ bericht={naam:'Hoofdman',tekst:'De barbaren rechts van ons dorp plunderen onze boten. Laat ze zien wie hier de baas is! Leg eerst je spullen in de opslag: wie flauwvalt, verliest alles wat hij bij zich heeft.',t:9,x:player.x,y:player.y};}
 
 </script>

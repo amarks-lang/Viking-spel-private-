@@ -196,10 +196,19 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
   - **Dag en nacht**: een dag duurt 210 s (`DAG`), met schemer en een nacht van 40 s waarin het beeld donkerblauw wordt. Rechtsboven een zon of maan.
   - **Opdrachten** van de hoofdman (`OPDRACHTEN`), één tegelijk, het doel ligt vast zodra je hem krijgt: 3 wolvenhuiden (40 goud), ruïne vrijmaken (60), 2 berenvachten (70), vijandig dorp (100), trol (120), wolvenleider (150). Daarna kun je huiden blijven brengen (3 voor 30). De oude klus "5 hout voor 20 goud" is weg. De huidige opdracht staat onder de HUD.
   - Op de kaart (M) en de minikaart: dorpen als rood vaandel, ruïnes als zuilen, grotten als grijze heuvel; vrij = goud streepje.
-- Health 0 betekent flauwvallen: je wordt wakker bij het langhuis met 50 health.
+- **Health zakt niet vanzelf** (Aron wilde dat niet), alleen door treffers. Eten bij de kraam (+25) en zwijnenvlees (+20) maken je beter.
+- Health 0 betekent flauwvallen: je wordt wakker bij het langhuis met 50 health en je bent **alles kwijt wat je bij je draagt** (hout, steen, goud, huiden, vachten; `verliesAlles()`). De crew blijft.
+- **Opslag**: staat de opslag, dan leg je met ACTIE voor de deur alles wat je draagt erin (`opslag`, `opslaan()`). Dat is veilig in het dorp. Bouwen, de drakar bouwen en repareren, crew inhuren, eten kopen en opdrachten betalen gaat eerst met wat je draagt en dan uit de opslag (`heb()` en `neem()`).
 - HUD: hout, steen, goud, crew en health, plus huiden en vachten als je die hebt. Rechtsonder staat een minikaart van ongeveer 64 px breed.
 
 - **Kaart (M) met fog of war**: net als op zee (zie hieronder), met een zicht van **80 px** rond de speler. Op de kaart: gras, bos, paden, de beek, bomen, rotsen en wolvenholen; gebouwen die al staan als huisje, het volgende bouwbord knippert, en wolven alleen als ze nu in zicht zijn. Ook de minikaart zit onder de mist. Knop KAART op touchscreens.
+
+## Testveld gevecht — `testveld/wereld.html?gevecht=1`
+Dezelfde code als het eiland, maar met `?gevecht` in de URL (`GEVECHT`):
+- Een kleiner eiland (land 1000×640) met rechts van ons dorp één klein **barbarendorp** op een vaste plek (`BARBAREN`): palissade, 2 hutten, 2 rivaliserende vikingen, 2 boogschutters en een kist met 80 goud. Geen wolven, ruïnes, grotten of losse vijanden.
+- De opslag en de kraam staan er al. Je begint met 12 hout, 6 steen, 30 goud en 100 health, zodat je opslaan en flauwvallen meteen kunt testen.
+- De hoofdman heeft alleen de opdracht voor het vijandige dorp.
+- Extra opties: **Onkwetsbaar**, **BARBAREN TERUG** (het dorp opnieuw neerzetten, `barbarenTerug()`) en **HEALTH VOL**.
 
 ## Testveld varen — `testveld/varen.html`
 - Het testveld bestaat uit twee bronbestanden: de opmaak in `testveld/varen.src.html` en het spel in `testveld/varen.script.js`. Met `python3 tools/bouw_varen.py` worden ze samengevoegd en worden alle assets erin gebakken.
@@ -258,7 +267,7 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - De wereld is 400×288 px; het beeld is 256×176 en de camera volgt de speler.
 - Zes gebouwen (langhuis, twee hutten, smidse, opslag, kraam) met een botsvlak op de grond (`BOUW[..].voet`). Achter een dak kun je langslopen, want alles wordt op y gesorteerd.
 - **Spatie/E of ACTIE** praat met een dorpeling als je naast hem staat (er verschijnt een wolkje), en hakt anders. Vasthouden blijft hakken.
-- Spelletje om de balken te testen: je begint met 10 goud en 70 health, en je health zakt 1 per 3 s.
+- Spelletje om de balken te testen: je begint met 10 goud en 70 health. Health zakt niet vanzelf.
   - **Hoofdman**: breng 5 hout en je krijgt 20 goud.
   - **Speervechter** (15 goud) en **Schildmuur** (20 goud) kun je inhuren; ze gaan dan mee als crew.
   - **Schildmaagd** bij de kraam: eten voor 5 goud, +25 health.
