@@ -66,7 +66,8 @@ function vlekGrond(p,kleuren,f=0.7,n=900){for(let i=0;i<n;i++){const a=rnd()*6.2
  if(kustAt(x,y)!==LAND)continue;grond2.fillStyle=kleuren[i%kleuren.length];grond2.fillRect(x,y,2+(i%3),1+(i%2));}}
 
 // --- vijandige dorpen: palissade met een poort naar ons dorp, twee hutten, een vaandel en een kist met buit
-for(let n=0;n<2;n++){const p=zoekPlek(72,1.6);if(!p)break;
+// in het testveld gevecht is er één, op een vaste plek naast ons dorp (BARBAREN)
+for(let n=0;n<(GEVECHT?1:2);n++){const p=GEVECHT?{...BARBAREN,r:72}:zoekPlek(72,1.6);if(!p)break;
  Object.assign(p,{soort:'dorp',naam:'VIJANDIG DORP',leden:[],vrij:false});plekken.push(p);ruimOp(p,0.62);
  // aangestampte aarde
  grond2.fillStyle='#c48848';grond2.beginPath();grond2.ellipse(p.x,p.y,p.r-6,(p.r-6)*0.62,0,0,7);grond2.fill();
@@ -82,7 +83,7 @@ for(let n=0;n<2;n++){const p=zoekPlek(72,1.6);if(!p)break;
 
 // --- ruïnes: zuilen en muren rond een grafheuvel; de draugr laten hem pas los als ze verslagen zijn
 const bosRijk=(x,y)=>dicht(x,y)>BOSDREMPEL;
-for(let n=0;n<2;n++){const p=zoekPlek(52,1.5,bosRijk);if(!p)break;
+for(let n=0;n<(GEVECHT?0:2);n++){const p=zoekPlek(52,1.5,bosRijk);if(!p)break;
  Object.assign(p,{soort:'ruine',naam:'RUINE',leden:[],vrij:false});plekken.push(p);ruimOp(p);
  vlekGrond(p,['#a8a8a8','#7c7c7c','#bcbcbc','#5c5c5c'],0.7,500);
  zetStuk('grafheuvel',p.x,p.y-4,[34,8]);
@@ -120,7 +121,7 @@ function maakGrot(id,naam){const w=360,h=270,mask=new Uint8Array(w*h);
 const vloerPunt=(g,x0,y0,r)=>{for(let i=0;i<200;i++){const x=x0+(rnd()*2-1)*r,y=y0+(rnd()*2-1)*r*0.7;
  if([[0,0],[-10,0],[10,0],[0,-4]].every(([a,b])=>g.mask[Math.round(y+b)*g.w+Math.round(x+a)]===1))return{x:Math.round(x),y:Math.round(y)};}return{x:x0,y:y0};};
 let trolRef=null;
-for(const[n,naam]of[[0,'TROLLENGROT'],[1,'SPINNENGROT']].map(([i,n])=>[i,n])){
+for(const[n,naam]of(GEVECHT?[]:[[0,'TROLLENGROT'],[1,'SPINNENGROT']])){
  const p=zoekPlek(40,1.4,rotsRijk);if(!p)break;
  const g=maakGrot(grotten.length,naam);Object.assign(g,{x:p.x,y:p.y+14,r:p.r});grotten.push(g);
  Object.assign(p,{soort:'grot',naam,leden:g.leden,grot:g});Object.defineProperty(p,'vrij',{get:()=>g.vrij});plekken.push(p);ruimOp(p);
@@ -146,11 +147,13 @@ function zoekVrij(test,minDorp=1.3){for(let i=0;i<3000;i++){const x=40+rnd()*(WW
  if(plekken.some(p=>Math.hypot(p.x-x,p.y-y)<p.r+50))continue;
  if(trees.some(t=>Math.abs(t.x-x)<14&&Math.abs(t.y-y)<8))continue;return{x:Math.round(x),y:Math.round(y)};}return null;}
 const loof=(x,y)=>fbm(x/170+40,y/170,ZAAD+3)<0.5&&dicht(x,y)>BOSDREMPEL-0.05;
+if(!GEVECHT){   // geen losse vijanden in het testveld gevecht
 for(let i=0;i<4;i++){const q=zoekVrij(loof)||zoekVrij(bosRijk);if(q)nieuweVijand('zwijn',q.x,q.y);}
 for(let i=0;i<2;i++){const q=zoekVrij((x,y)=>dicht(x,y)>BOSDREMPEL+0.08,1.8)||zoekVrij(bosRijk,1.6);if(q)nieuweVijand('beer',q.x,q.y);}
 for(let i=0;i<3;i++){const q=zoekVrij((x,y)=>Math.abs(dicht(x,y)-BOSDREMPEL)<0.06,1.15);if(q)nieuweVijand('rover',q.x,q.y);}
 for(let i=0;i<2;i++){const q=zoekVrij((x,y)=>dicht(x,y)<BOSDREMPEL-0.1,1.3);if(q)for(let k=0;k<4;k++)nieuweVijand('raaf',q.x+k*6,q.y+(k%2)*5,{a:k*1.57});}
 for(let i=0;i<3;i++){const q=zoekVrij((x,y)=>dicht(x,y)>BOSDREMPEL+0.1,1.7)||zoekVrij(bosRijk,1.5);if(q)nieuweVijand('vaettr',q.x,q.y,{st:'slaap',alpha:0});}
+}
 
 // --- minikaart opnieuw (er zijn bomen weggehaald) met de plekken erop
 {const m=mini.getContext('2d');m.drawImage(grond,0,0,WW/MS,WH/MS);
@@ -163,19 +166,19 @@ for(let i=0;i<3;i++){const q=zoekVrij((x,y)=>dicht(x,y)>BOSDREMPEL+0.1,1.7)||zoe
 // Eén opdracht tegelijk; na de laatste kun je huiden blijven brengen. Pas ze hier aan (volgorde, beloning).
 const eerste=s=>plekken.find(p=>p.soort===s&&!p.vrij)||plekken.find(p=>p.soort===s);
 const OPDRACHTEN=[
- {tekst:()=>'Ons dorp heeft warme kleren nodig. Breng me 3 wolvenhuiden. De wolven huizen diep in het bos.',goud:40,klaar:()=>stand.huid>=3,betaal:()=>{stand.huid-=3;},hud:()=>`WOLVENHUIDEN ${Math.min(3,stand.huid)}/3`},
+ {tekst:()=>'Ons dorp heeft warme kleren nodig. Breng me 3 wolvenhuiden. De wolven huizen diep in het bos.',goud:40,klaar:()=>heb('huid')>=3,betaal:()=>neem('huid',3),hud:()=>`WOLVENHUIDEN ${Math.min(3,heb('huid'))}/3`},
  {wat:'ruine',tekst:p=>`In de oude ruine ${richting(p)} spoken draugr rond. Versla ze allemaal en maak de ruine vrij!`,goud:60,hud:p=>`RUINE VRIJMAKEN (${richting(p).split(' ')[2].toUpperCase()})`},
- {tekst:()=>'De winter wordt streng. Breng me 2 berenvachten. Beren zijn sterk: blijf niet stilstaan als ze opstaan!',goud:70,klaar:()=>stand.vacht>=2,betaal:()=>{stand.vacht-=2;},hud:()=>`BERENVACHTEN ${Math.min(2,stand.vacht)}/2`},
+ {tekst:()=>'De winter wordt streng. Breng me 2 berenvachten. Beren zijn sterk: blijf niet stilstaan als ze opstaan!',goud:70,klaar:()=>heb('vacht')>=2,betaal:()=>neem('vacht',2),hud:()=>`BERENVACHTEN ${Math.min(2,heb('vacht'))}/2`},
  {wat:'dorp',tekst:p=>`Het vijandige dorp ${richting(p)} plundert onze boten. Versla hun krijgers en boogschutters!`,goud:100,hud:p=>`VIJANDIG DORP (${richting(p).split(' ')[2].toUpperCase()})`},
  {wat:'trol',tekst:()=>`In de trollengrot ${trolRef?richting(grotten[trolRef.grot]):''} woont een trol die stenen gooit. Versla hem!`,goud:120,klaar:()=>!trolRef||trolRef.dood>0||trolRef.weg>0,hud:()=>'VERSLA DE TROL'},
  {wat:'leider',tekst:()=>`Diep in het bos ${leider?richting(holen[leider.hol]):''} jaagt de wolvenleider, groot en zilverwit. Versla hem en je bent een echte held!`,goud:150,klaar:()=>!leider||leider.dood>0||leider.weg>0,hud:()=>'VERSLA DE WOLVENLEIDER'},
-].filter(o=>!o.wat||o.wat==='trol'||o.wat==='leider'||eerste(o.wat));
+].filter(o=>GEVECHT?o.wat==='dorp':!o.wat||o.wat==='trol'||o.wat==='leider'||eerste(o.wat));
 let opdracht=0,opdrachtActief=false,opdrachtDoel=null;   // het doel ligt vast zodra je de opdracht krijgt
 const doelVan=o=>o.wat==='ruine'||o.wat==='dorp'?(opdrachtDoel||eerste(o.wat)):null;
 const opdrachtKlaar=o=>o.klaar?o.klaar():doelVan(o).vrij;
 function opdrachtHoofdman(){
  const o=OPDRACHTEN[opdracht];
- if(!o){if(stand.huid>=3){stand.huid-=3;stand.goud+=30;zweef('+30 goud','#f8b800');return 'Nog meer huiden! Hier is 30 goud.';}
+ if(!o){if(heb('huid')>=3){neem('huid',3);stand.goud+=30;zweef('+30 goud','#f8b800');return 'Nog meer huiden! Hier is 30 goud.';}
   return 'Je hebt al mijn opdrachten gedaan, held! Breng me nog eens 3 wolvenhuiden, dan krijg je 30 goud.';}
  const doel=doelVan(o);
  if(!opdrachtActief){opdrachtActief=true;opdrachtDoel=doel;return o.tekst(doel)+` Beloning: ${o.goud} goud.`;}
@@ -440,3 +443,19 @@ function plekKaart(g,s,ox,oy){const R=Math.round;
   else{g.fillRect(x-4,y-4,9,6);g.fillStyle='#7c7c7c';g.fillRect(x-3,y-3,7,4);g.fillStyle='#000';g.fillRect(x-1,y-1,3,3);}
   if(p.vrij){g.fillStyle='#f8b800';g.fillRect(x-1,y+3,3,1);}}
  if(leider&&leider.dood===0&&leider.weg<=0){const h=holen[leider.hol],x=R(ox+h.x*s),y=R(oy+h.y*s);g.fillStyle='#fcfcfc';g.fillRect(x-1,y-5,3,1);}}
+
+// ============================================================ TESTVELD GEVECHT (?gevecht)
+// Knoppen om snel te testen: barbaren terug, health vol en onkwetsbaar.
+function onkwetsbaar(){const c=document.getElementById('onkwetsbaar');return GEVECHT&&!!c&&c.checked;}
+function barbarenTerug(){for(const p of plekken)if(p.soort==='dorp'){p.vrij=false;
+ for(const w of p.leden){Object.assign(w,{x:w.hx,y:w.hy,hp:VIJAND[w.type].hp,st:'rust',t:0,dood:0,weg:0,flash:0,cd:0,moving:false});}}
+ for(const k of kisten)if(k.plek.soort==='dorp')k.open=false;schoten.length=0;zweef('DE BARBAREN ZIJN TERUG!','#f83800');}
+if(GEVECHT){document.title='Viking Testveld · Gevecht';
+ const h=document.querySelector('h1');if(h)h.textContent='VIKING GEVECHT';
+ for(const e of document.querySelectorAll('.gevecht'))e.hidden=false;
+ const help=document.querySelector('p.help');
+ if(help)help.innerHTML='Een klein eiland om te vechten. Rechts van ons dorp ligt een <b>barbarendorp</b> met 2 krijgers en 2 boogschutters. Hak met <kbd>SPATIE</kbd>: een krijger kan 6 klappen hebben, een boogschutter 3. Een klap onderbreekt hun aanval. In ons dorp ben je veilig. Versla ze allemaal, dan gaat de kist met 80 goud open. De <b>opslag</b> en de <b>kraam</b> staan er al: leg je spullen in de opslag (ACTIE voor de deur), want als je <b>flauwvalt</b> ben je alles kwijt wat je bij je hebt. Bij de kraam koop je eten voor health. BARBAREN TERUG zet het dorp opnieuw neer. <span id="zaadje"></span>';
+ document.getElementById('zaadje').textContent='(eiland nummer '+ZAAD+')';
+ document.getElementById('barbaren').addEventListener('click',e=>{e.preventDefault();barbarenTerug();});
+ document.getElementById('heel').addEventListener('click',e=>{e.preventDefault();stand.health=100;zweef('HEALTH VOL','#f87858');});
+ bericht={naam:'Hoofdman',tekst:'De barbaren rechts van ons dorp plunderen onze boten. Laat ze zien wie hier de baas is! Leg eerst je spullen in de opslag: wie flauwvalt, verliest alles wat hij bij zich heeft.',t:9,x:player.x,y:player.y};}

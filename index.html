@@ -68,7 +68,10 @@ const TESTVELDEN = [
   { titel:'Speler in acht richtingen', link:'testveld/index.html', plaatje:'speler1', kleur:'#58d854',
     tekst:'De nieuwe viking loopt ook schuin. Hak bomen om in het veld met de beek.',
     toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken' },
-  { titel:'Het eiland', link:'testveld/wereld.html', plaatje:'wereld', kleur:'#00a800', tag:'NIEUW',
+  { titel:'Gevecht', link:'testveld/wereld.html?gevecht=1', plaatje:'gevecht', kleur:'#a81000', tag:'NIEUW',
+    tekst:'Een klein eiland met naast je dorp een barbarendorp vol krijgers en boogschutters. Test het vechten, de opslag en wat je kwijtraakt als je flauwvalt.',
+    toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken of opslaan' },
+  { titel:'Het eiland', link:'testveld/wereld.html', plaatje:'wereld', kleur:'#00a800',
     tekst:'Het dorp op een groot eiland, met elke keer andere bossen. Doe opdrachten voor de hoofdman, maak ruines vrij, ga grotten in en val vijandige dorpen aan.',
     toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie praten, bouwen of hakken' },
   { titel:'Het dorp', link:'testveld/dorp.html', plaatje:'dorp', kleur:'#58d854',
@@ -86,6 +89,7 @@ const SHEETS = {
   kraam:   laad('assets/dorp/kraam.png'),
   wolf:    laad('assets/bos/wolf_spritesheet.png'),
   rots:    laad('assets/wereld/stenen_spritesheet.png'),
+  vijanden: laad('assets/bos/vijanden_spritesheet.png'),
 };
 const LOOP = [1,0,2,0];
 
@@ -118,6 +122,15 @@ const TEKENAARS = {
     ctx.drawImage(w, kol*24, 0, 24, 20, x|0, 28, 24, 20);              // wolf
     ctx.save(); ctx.translate(58, 0); ctx.scale(-1, 1);
     ctx.drawImage(s, (Math.floor(t/0.4)%2)*20, 3*24, 20, 24, 0, 22, 20, 24); ctx.restore();   // viking hakt
+  },
+  gevecht: (ctx, t) => {
+    const s = SHEETS.speler1, v = SHEETS.vijanden;
+    if(![s, v].every(i => i.complete && i.naturalWidth)) return;
+    ctx.fillStyle = '#c48848'; ctx.fillRect(0, 40, 96, 10);              // aangestampte aarde
+    for(let x=62; x<96; x+=7){ ctx.fillStyle='#000'; ctx.fillRect(x, 2, 7, 22); ctx.fillStyle='#8c5018'; ctx.fillRect(x+1, 3, 5, 20); ctx.fillStyle='#c48848'; ctx.fillRect(x+1, 3, 2, 20); }   // palissade
+    const slag = Math.floor(t/0.4) % 2;
+    ctx.drawImage(s, slag*20, 3*24, 20, 24, 30, 22, 20, 24);             // viking hakt
+    ctx.drawImage(v, (slag ? 0 : 3)*32, 3*32, 32, 32, 44, 16, 32, 32);   // barbaar slaat terug
   },
   speler1: loper('speler1', [0,5,2,6,1,7,4,8]),
   schip: (ctx, t) => {
