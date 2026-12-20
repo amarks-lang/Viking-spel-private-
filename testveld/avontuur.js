@@ -66,8 +66,8 @@ function vlekGrond(p,kleuren,f=0.7,n=900){for(let i=0;i<n;i++){const a=rnd()*6.2
  if(kustAt(x,y)!==LAND)continue;grond2.fillStyle=kleuren[i%kleuren.length];grond2.fillRect(x,y,2+(i%3),1+(i%2));}}
 
 // --- vijandige dorpen: palissade met een poort naar ons dorp, twee hutten, een vaandel en een kist met buit
-// het eerste (het barbarendorp) ligt altijd op een vaste plek rechts van ons dorp (BARBAREN), het tweede ergens ver weg
-for(let n=0;n<(GEVECHT?1:2);n++){const p=n===0?{...BARBAREN,r:72}:zoekPlek(72,1.6);if(!p)break;
+// ze liggen op een willekeurige plek op het eiland; op het oefeneiland is er één, op een vaste plek naast ons dorp (BARBAREN)
+for(let n=0;n<(GEVECHT?1:2);n++){const p=GEVECHT?{...BARBAREN,r:72}:zoekPlek(72,1.6);if(!p)break;
  Object.assign(p,{soort:'dorp',naam:'VIJANDIG DORP',leden:[],vrij:false});plekken.push(p);ruimOp(p,0.62);
  // aangestampte aarde
  grond2.fillStyle='#c48848';grond2.beginPath();grond2.ellipse(p.x,p.y,p.r-6,(p.r-6)*0.62,0,0,7);grond2.fill();
