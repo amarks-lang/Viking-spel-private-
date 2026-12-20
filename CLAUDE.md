@@ -163,8 +163,9 @@ Gemaakt door `tools/huisjes.py`. De schaduw zit in het plaatje. Het ankerpunt is
 - Het langhuis heeft een spanendak met drakenkoppen, de hut een strodak, de smidse een plankendak en de opslag een grasdak. De kraam heeft een rood-wit doek, net als het zeil.
 - De scheepswerf ligt in de eilandwereld op het strand naast de steiger (zie hieronder).
 
-## Testveld dorp en bos — `testveld/wereld.html`
-Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
+## Het spel — `testveld/wereld.html`
+Alle testvelden samen in één spel (Aron wilde één spel): het dorp, het bos met de beek, alle vijanden, de werf en de zee. De startpagina toont het bovenaan als "Speel het spel"; de losse testvelden (zee, speler, dorp) staan eronder.
+- Uit het oude testveld gevecht zitten nu in het spel: het **barbarendorp** op een vaste plek rechts van ons dorp (`BARBAREN`, het eerste vijandige dorp; het tweede ligt ergens ver weg), met een open strook bos ertussen, en de test-opties **Onkwetsbaar**, **BARBAREN TERUG** en **HEALTH VOL**. Daarom loopt de beek altijd links van het dorp.
 - Bronbestanden: `testveld/wereld.src.html` (opmaak) en `testveld/wereld.script.js` (spel). `python3 tools/bouw_wereld.py` voegt ze samen en bakt de assets erin.
 - De wereld is **één groot eiland**: `LW×LH` = 1400×1040 px land met een rand zee van `ZEE=120` px eromheen, samen 1640×1280. Aron wilde het eiland groot. Het dorp (400×288) ligt in het midden, verschoven met `DX=(LW-400)/2+ZEE, DY=(LH-288)/2+ZEE`. Het beeld is 256×176.
 - **De kust** (`kust[]`): elke keer een andere, grillige vorm (vervormde ruis, met schiereilanden, baaien en soms een lagune), met strand, een schuimrand, ondiep water en diepe zee. Rond het dorp is het altijd land; losse stukjes land worden zandbanken. Aron wil geen ronde eilanden. In het ondiepe kun je waden (langzamer, je zakt weg), de diepe zee houdt je tegen. Wolven komen niet in het water.
@@ -220,12 +221,11 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 
 - **Kaart (M) met fog of war**: net als op zee (zie hieronder), met een zicht van **80 px** rond de speler. Op de kaart: gras, bos, paden, de beek, bomen, rotsen en wolvenholen; gebouwen die al staan als huisje, het volgende bouwbord knippert, en wolven alleen als ze nu in zicht zijn. Ook de minikaart zit onder de mist. Knop KAART op touchscreens.
 
-## Testveld gevecht — `testveld/wereld.html?gevecht=1`
-Dezelfde code als het eiland, maar met `?gevecht` in de URL (`GEVECHT`):
+## Oefeneiland — `testveld/wereld.html?gevecht=1`
+Dezelfde code als het spel, maar met `?gevecht` in de URL (`GEVECHT`). Staat niet meer op de startpagina:
 - Een kleiner eiland (land 1000×640) met rechts van ons dorp één klein **barbarendorp** op een vaste plek (`BARBAREN`): palissade, 2 hutten, 2 rivaliserende vikingen, 2 boogschutters en een kist met 80 goud. Geen wolven, ruïnes, grotten of losse vijanden.
 - De opslag en de kraam staan er al. Je begint met 12 hout, 6 steen, 30 goud en 100 health, zodat je opslaan en flauwvallen meteen kunt testen.
 - De hoofdman heeft alleen de opdracht voor het vijandige dorp.
-- Extra opties: **Onkwetsbaar**, **BARBAREN TERUG** (het dorp opnieuw neerzetten, `barbarenTerug()`) en **HEALTH VOL**.
 
 ## Testveld varen — `testveld/varen.html`
 - Het testveld bestaat uit de opmaak in `testveld/varen.src.html`, de zeecode in `testveld/zee.js` (`maakZee()`, gedeeld met de eilandwereld) en een dun omhulsel in `testveld/varen.script.js` (wereld, eilanden, toetsen). Met `python3 tools/bouw_varen.py` worden ze samengevoegd en worden alle assets erin gebakken.
