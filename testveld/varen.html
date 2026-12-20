@@ -154,6 +154,9 @@ const drakarSchade=romp=>romp>60?0:romp>30?1:2;
 //   inhuren        true: aangemeerd crew inhuren met C (testveld varen)
 //   vijanden       aantal vijandige schepen (2)
 //   hb             checkbox voor hitboxen
+//   jagers         hoeveel vijanden tegelijk op je jagen (2)
+//   pantser()      (optioneel) factor op de schade aan de romp (1 = normaal), voor een upgrade uit de smidse
+//   speren()       (optioneel) {n,dmg}: hoeveel speren je gooit en hoeveel schade elk doet (standaard 3 en 6)
 // Geeft terug: {update(dt,keys), draw(), press(k), kaart, kaartTekenen(), ontdek(), ship, crew, bijThuis(), aanThuis(romp,crew)}
 // keys: left, right, fire, repair (vasthouden); press('up'|'down'|'crew') bij indrukken.
 function maakZee(o){
@@ -176,6 +179,8 @@ const ship={x:o.start?o.start[0]:WW/2,y:o.start?o.start[1]:WH/2,a:-Math.PI/2,spe
 const CREW_MAX=8;
 let kills=0,t=0,windA=0.4,camX=0,camY=0,shake=0;
 const wake=[],parts=[],floats=[],proj=[],enemies=[];let wakeT=0;
+// later: dingen die even later gebeuren (tweede pijl, volgende speer, een nieuwe vijand), op speltijd zodat ze stilstaan met de kaart open
+const later=[];const straks=(sec,f)=>later.push({t:t+sec,f});
 
 // --- helpers
 const dirv=a=>{const x=Math.cos(a),y=Math.sin(a)*YS,l=Math.hypot(x,y);return[x/l,y/l];};
@@ -236,13 +241,15 @@ function spawnEnemy(){let x,y;for(let i=0;i<60;i++){[x,y]=freeSpot(30);if(sdist(
  enemies.push({x,y,a:Math.random()*6.28,speed:0,hp:60,cd:2,way:freeSpot(30),flash:0,sink:0,hitCd:0});}
 for(let i=0;i<(o.vijanden||2);i++)spawnEnemy();
 
+// vijandige pijlen: schade per pijl; hooguit JAGERS schepen tegelijk jagen op je (de rest patrouilleert)
+const PIJL=4,JAGERS=o.jagers||2;let jagend=new Set();
 function fire(from,tx,ty,dmg,speed){const dx=tx-from.x,dy=ty-from.y,d=Math.hypot(dx,dy)||1,dur=d/speed;
  proj.push({x:from.x,y:from.y-6,sx:from.x,sy:from.y-6,tx,ty,t:0,dur,dmg,owner:from===ship?'p':'e'});}
 
 function updateEnemy(e,dt){
  if(e.sink>0){e.sink+=dt;if(Math.random()<dt*12)parts.push({x:e.x+(Math.random()*16-8),y:e.y,vx:0,vy:-8,life:0.7,c:'#a4e4fc',g:0});return;}
  e.flash=Math.max(0,e.flash-dt);e.cd-=dt;e.hitCd=Math.max(0,e.hitCd-dt);
- const pd=sdist(e,ship),hunt=ship.type==='drakar'&&ship.sink===0&&!ship.dock&&pd<130;
+ const pd=sdist(e,ship),hunt=ship.type==='drakar'&&ship.sink===0&&!ship.dock&&pd<130&&jagend.has(e);
  let tx,ty,want;
  if(hunt){const ga=groundAngle(ship.x-e.x,ship.y-e.y)+Math.PI/2;tx=ship.x-Math.cos(ga)*45;ty=ship.y-Math.sin(ga)*45*YS;want=27;}
  else{[tx,ty]=e.way;want=16;if(Math.hypot(tx-e.x,ty-e.y)<20)e.way=freeSpot(30);}
@@ -254,25 +261,27 @@ function updateEnemy(e,dt){
  e.x=Math.max(20,Math.min(WW-20,e.x));e.y=Math.max(24,Math.min(WH-10,e.y));
  if(ptsOf(e,16).some(([x,y])=>solidAt(x,y))){e.x=ox;e.y=oy;e.speed*=-0.3;e.a+=0.8;}
  if(hunt&&pd<95&&e.cd<=0){e.cd=2.2;const[svx,svy]=dirv(ship.a);
-  for(let i=0;i<2;i++)setTimeout(()=>{if(e.sink===0)fire(e,ship.x+svx*ship.speed*0.6+(Math.random()*8-4),ship.y+svy*ship.speed*0.6+(Math.random()*4-2),5,110)},i*150);}
+  for(let i=0;i<2;i++)straks(i*0.15,()=>{if(e.sink===0)fire(e,ship.x+svx*ship.speed*0.6+(Math.random()*8-4),ship.y+svy*ship.speed*0.6+(Math.random()*4-2),PIJL,110)});}
  if(e.hp<30&&Math.random()<dt*6)parts.push({x:e.x+(Math.random()*8-4),y:e.y-8,vx:(Math.random()*2-1)*4,vy:-14,life:0.9,c:e.hp<15?'#3c3c3c':'#7c7c7c',g:0});
 }
 function hurtEnemy(e,dmg,x,y){if(e.sink>0)return;e.hp-=dmg;e.flash=0.25;say(e.x,e.y-24,'-'+dmg,'#f8b800',0.8);burst(x,y,6,['#c88848','#fcfcfc']);
  if(e.hp<=0){e.sink=0.001;kills++;shake=0.2;burst(e.x,e.y,16,['#c88848','#a4e4fc','#fcfcfc'],50);
   for(let i=0;i<2;i++)loot.push({kind:'ton',x:e.x+(Math.random()*24-12),y:e.y+(Math.random()*10-5),ph:Math.random()*6});
   for(let i=0;i<3;i++)loot.push({kind:'plank',x:e.x+(Math.random()*30-15),y:e.y+(Math.random()*14-7),ph:Math.random()*6});
-  setTimeout(spawnEnemy,15000);}}
+  straks(15,spawnEnemy);}}
 // de crew roeit: 6 + 2 per roeier, tot 4 roeiers (4 crew = 14, zoals voorheen)
 const roeiKracht=()=>6+2*Math.min(4,crew.length);
 // een pijl kan een crewlid raken: die valt overboord
-function crewGeraakt(){if(!crew.length||ship.type!=='drakar'||Math.random()>0.15)return;
+function crewGeraakt(){if(!crew.length||ship.type!=='drakar'||Math.random()>0.1)return;
  const wie=crew.splice(Math.floor(Math.random()*crew.length),1)[0];
  say(ship.x,ship.y-36,wie.toUpperCase()+' GESNEUVELD','#fcfcfc',1.6);burst(ship.x+(Math.random()*10-5),ship.y+4,10,['#a4e4fc','#fcfcfc'],40);}
-function hurtShip(dmg,x,y){if(ship.type!=='drakar'||ship.sink>0)return;ship.hull=Math.max(0,ship.hull-dmg);ship.hitCd=Math.max(ship.hitCd,0.6);shake=0.25;say(ship.x,ship.y-26,'-'+dmg,'#f83800');burst(x,y,8,['#c88848','#fcfcfc']);
+function hurtShip(dmg,x,y){if(ship.type!=='drakar'||ship.sink>0)return;if(o.pantser)dmg=Math.max(1,Math.round(dmg*o.pantser()));ship.hull=Math.max(0,ship.hull-dmg);ship.hitCd=Math.max(ship.hitCd,0.6);shake=0.25;say(ship.x,ship.y-26,'-'+dmg,'#f83800');burst(x,y,8,['#c88848','#fcfcfc']);
  if(ship.hull<=0){ship.sink=0.001;ship.speed=0;burst(ship.x,ship.y,20,['#c88848','#a4e4fc','#fcfcfc'],55);say(ship.x,ship.y-30,'GEZONKEN!','#fcfcfc',1.6);}}
 
 function update(dt,k){
  keys=k||{};t+=dt;windA=0.4+Math.sin(t/25)*0.9;
+ for(let i=later.length-1;i>=0;i--)if(later[i].t<=t){const f=later[i].f;later.splice(i,1);f();}
+ jagend=new Set(enemies.filter(e=>e.sink===0).sort((a,b)=>sdist(a,ship)-sdist(b,ship)).slice(0,JAGERS));
  const s=ship;
  // zinken -> roeiboot
  if(s.sink>0){s.sink+=dt;if(Math.random()<dt*14)parts.push({x:s.x+(Math.random()*20-10),y:s.y,vx:0,vy:-8,life:0.7,c:'#a4e4fc',g:0});
@@ -316,8 +325,8 @@ function update(dt,k){
  s.fireCd=Math.max(0,s.fireCd-dt);
  if(keys.fire&&drakar&&alive&&s.fireCd<=0){s.fireCd=1;let best=null,bd=95;
   for(const e of enemies){if(e.sink>0)continue;const d=sdist(e,s);if(d<bd){bd=d;best=e;}}
-  if(best){const[evx,evy]=dirv(best.a);const lead=bd/130;
-   for(let i=0;i<3;i++)setTimeout(()=>{if(best.sink===0)fire(s,best.x+evx*best.speed*lead+(Math.random()*8-4),best.y+evy*best.speed*lead+(Math.random()*4-2),6,130)},i*90);}
+  if(best){const[evx,evy]=dirv(best.a);const lead=bd/130,sp=o.speren?o.speren():{n:3,dmg:6};
+   for(let i=0;i<sp.n;i++)straks(i*0.09,()=>{if(best.sink===0)fire(s,best.x+evx*best.speed*lead+(Math.random()*8-4),best.y+evy*best.speed*lead+(Math.random()*4-2),sp.dmg,130)});}
   else say(s.x,s.y-30,'GEEN DOEL','#97a3d0',0.7);}
  // projectielen
  for(let i=proj.length-1;i>=0;i--){const p=proj[i];p.t+=dt;const kk=Math.min(1,p.t/p.dur);p.x=p.sx+(p.tx-p.sx)*kk;p.y=p.sy+(p.ty-p.sy)*kk+6*kk;
@@ -333,7 +342,7 @@ function update(dt,k){
   if(alive&&hullPts().some(([x,y])=>Math.hypot(x-b.x,(y-b.y)/YS)<10)){
    if(b.kind==='ton'){const g=5+Math.floor(Math.random()*11);res.goud+=g;say(b.x,b.y-10,'+'+g,'#f8b800');}
    else{res.hout+=2;say(b.x,b.y-10,'+2 HOUT','#c88848');}
-   if(b.respawn)setTimeout(spawnBarrel,8000);loot.splice(i,1);burst(b.x,b.y,6,['#a4e4fc']);}}
+   if(b.respawn)straks(8,spawnBarrel);loot.splice(i,1);burst(b.x,b.y,6,['#a4e4fc']);}}
  // kielzog, boegspray, lekken
  wakeT-=dt;if(Math.abs(s.speed)>3&&wakeT<=0){wakeT=0.05;const[sx,sy]=hullPts()[2];const px=-vy,py=vx;
   for(const side of[-1,1])wake.push({x:sx+px*side*2,y:sy+py*side*2,vx:px*side*(4+s.speed*0.12),vy:py*side*(4+s.speed*0.12),life:1.8});}
