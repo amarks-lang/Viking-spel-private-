@@ -8,7 +8,8 @@ const IMG={sheet:'data:image/png;base64,__SPELER__',vechten:'data:image/png;base
  rots:'data:image/png;base64,__STENEN__',steen:'data:image/png;base64,__STEENBLOK__',wolf:'data:image/png;base64,__WOLF__',
  romp:'data:image/png;base64,__ROMP__',zeil:'data:image/png;base64,__ZEIL__',mini:'data:image/png;base64,__MINI__',
  aanbouw:'data:image/png;base64,__AANBOUW__',vijanden:'data:image/png;base64,__VIJANDEN__',
- plekken:'data:image/png;base64,__PLEKKEN__',buit:'data:image/png;base64,__BUIT__'};
+ plekken:'data:image/png;base64,__PLEKKEN__',buit:'data:image/png;base64,__BUIT__',
+ zrow:'data:image/png;base64,__ROW__',zvijand:'data:image/png;base64,__ENEMY__',zeiland:'data:image/png;base64,__ISLAND__',zrots:'data:image/png;base64,__ROCK__',zton:'data:image/png;base64,__BARREL__'};
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=cv.width,H=cv.height;            // beeld 256x176
 // ?gevecht in de URL: het testveld gevecht. Een kleiner eiland met naast ons dorp één klein barbarendorp, zonder wolven, ruïnes en grotten.
@@ -335,9 +336,9 @@ function raakSpeler(dmg,bron){const p=player;if(schildBlokt(bron.x,bron.y)){blok
  const a=Math.atan2(p.y-bron.y,p.x-bron.x);for(let i=0;i<10;i++){const nx=p.x+Math.cos(a)*1.4,ny=p.y+Math.sin(a)*1.4;if(!blocked(nx,ny)){p.x=nx;p.y=ny;}}}
 
 // ============================================================ INVOER (zelfde als het testveld lopen)
-const keys={};const map={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'chop',KeyJ:'chop',KeyE:'chop',ShiftLeft:'run',ShiftRight:'run',KeyQ:'schild',KeyK:'schild'};
+const keys={};const map={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'chop',KeyJ:'chop',KeyE:'chop',ShiftLeft:'run',ShiftRight:'run',KeyQ:'schild',KeyK:'schild',KeyR:'repair'};
 let actieDruk=false;
-addEventListener('keydown',e=>{if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)kaartWissel();return;}if(kaart.open)return;const k=map[e.code];if(k){if(k==='chop'&&!e.repeat)actieDruk=true;keys[k]=true;e.preventDefault();}});
+addEventListener('keydown',e=>{if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)kaartWissel();return;}if(kaart.open||aanZee&&zee.kaart.open)return;const k=map[e.code];if(k){if(k==='chop'&&!e.repeat)actieDruk=true;if(!e.repeat&&(k==='up'||k==='down'))zeeTik[k]=true;keys[k]=true;e.preventDefault();}});
 addEventListener('keyup',e=>{const k=map[e.code];if(k){keys[k]=false;e.preventDefault();}});
 document.querySelectorAll('.acts button[data-k]').forEach(b=>{const k=b.dataset.k;
  const on=e=>{e.preventDefault();if(k==='chop')actieDruk=true;keys[k]=true;b.classList.add('on')},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('on')};
@@ -377,7 +378,7 @@ const kaart=maakKaart({ww:WW,wh:WH,w:W,h:H,tekenGrond(g,s){
  for(const t of trees){const x=R(t.x*s),y=R(t.y*s);g.fillStyle='#005800';g.fillRect(x-1,y-2,2,2);g.fillStyle='#4cc44c';g.fillRect(x-1,y-2,1,1);}
  for(const r of rocks){const x=R(r.x*s),y=R(r.y*s);g.fillStyle='#000';g.fillRect(x-1,y-1,3,3);g.fillStyle='#bcbcbc';g.fillRect(x-1,y-1,2,1);g.fillStyle='#7c7c7c';g.fillRect(x,y,1,1);}
  for(const h of holen){const x=R(h.x*s),y=R(h.y*s);g.fillStyle='#000';g.fillRect(x-3,y-2,7,4);g.fillStyle='#8c5018';g.fillRect(x-2,y-1,5,2);g.fillStyle='#fcfcfc';g.fillRect(x-1,y-1,1,1);g.fillRect(x+1,y,1,1);}}});
-function kaartWissel(){kaart.wissel();for(const k in keys)keys[k]=false;document.getElementById('bkaart').classList.toggle('on',kaart.open);}
+function kaartWissel(){if(aanZee){zee.kaart.wissel();for(const k in keys)keys[k]=false;document.getElementById('bkaart').classList.toggle('on',zee.kaart.open);return;}kaart.wissel();for(const k in keys)keys[k]=false;document.getElementById('bkaart').classList.toggle('on',kaart.open);}
 document.getElementById('bkaart').addEventListener('click',e=>{e.preventDefault();kaartWissel();});
 const KDIR={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0],downright:[1,1],downleft:[-1,1],upright:[1,-1],upleft:[-1,-1]};
 function kaartTekenen(){const[dx,dy]=KDIR[player.dir]||[0,1];kaart.teken(ctx,{x:scene?scene.x:player.x,y:scene?scene.y:player.y,dx,dy,extra(g,s,ox,oy){const R=Math.round;plekKaart(g,s,ox,oy);
@@ -461,7 +462,7 @@ const DRAKAR_BOUW=[
  {naam:'de romp',kosten:{hout:12},tekst:'De romp is dicht, met roeibanken en een drakenkop op de boeg.'},
  {naam:'de schilden en de mast',kosten:{hout:6,steen:4},tekst:'Je zet de mast en hangt de schilden langs de reling. De steen gaat als ballast in het ruim.'}];
 const BOOT_BOUWTIJD=1.5;
-const boot={fase:-1,bouw:0,romp:100,opWater:false,repT:0};   // fase -1: lege werf; 0..4: zo ver is het schip; 4 = klaar om te water te laten
+const boot={fase:-1,bouw:0,romp:100,opWater:false,repT:0,druk:-1};   // druk: hoe lang ACTIE al wordt ingehouden bij de drakar (kort = uitvaren, lang = repareren)   // fase -1: lege werf; 0..4: zo ver is het schip; 4 = klaar om te water te laten
 // wie zit er aan boord? de crew die je hebt ingehuurd, aangevuld tot stand.crew
 function crewNamen(){const l=npcs.filter(n=>n.weg).map(n=>n.naam.toLowerCase()).filter(n=>DRAKAR_CREW.includes(n)),extra=['speervechter','schildmuur','schildmaagd','berserker','runenmeester'];
  for(let i=0;l.length<stand.crew;i++)l.push(extra[i%extra.length]);return l.slice(0,stand.crew);}
@@ -474,9 +475,6 @@ function werfActie(){if(boot.bouw>0)return{tekst:'Er wordt hard getimmerd...'};
  if(!gratis&&tekort.length)return{tekst:`Hier bouw je je drakar. Nu nodig voor ${f.naam}: ${kostTekst(f.kosten)}. Je mist nog ${tekort.map(([m,n])=>(n-heb(m))+' '+m).join(' en ')}.`};
  if(!gratis)for(const[m,n]of Object.entries(f.kosten))neem(m,n);
  boot.bouw=BOOT_BOUWTIJD;return{tekst:f.tekst+(boot.fase+2===DRAKAR_BOUW.length?' Nu kan hij te water!':` (fase ${boot.fase+2} van ${DRAKAR_BOUW.length})`)};}
-function drakarActie(){const n=stand.crew;
- if(boot.romp<100)return{tekst:`Je drakar is ${boot.romp<=30?'zwaar beschadigd: de mast is afgebroken en hij maakt water':'beschadigd'}. Houd ACTIE ingedrukt om hem te repareren: 1 hout per +5. (Romp ${boot.romp}/100)`};
- return{tekst:`Je drakar ligt klaar aan de steiger${n?` met ${n} crew aan boord`:', maar er zit nog geen crew aan boord'}. Uitvaren kan nog niet vanaf hier: probeer het testveld Op zee.`};}
 function updateBoot(dt){
  if(boot.bouw>0){boot.bouw-=dt;
   if(Math.random()<dt*10)parts.push({x:WERF.x+(Math.random()*36-18),y:WERF.y-6-Math.random()*10,vx:(Math.random()*2-1)*30,vy:-20-Math.random()*30,life:0.5,c:Math.random()<0.5?'#c48848':'#fce0a8'});
@@ -484,8 +482,10 @@ function updateBoot(dt){
   if(boot.bouw<=0){boot.bouw=0;boot.fase++;zweef(boot.fase===DRAKAR_BOUW.length-1?'KLAAR!':'FASE '+(boot.fase+1),'#f8b800',WERF.x,WERF.y-30);}}
  const kapotKnop=document.getElementById('kapot');
  if(kapotKnop&&kapotKnop.checked){kapotKnop.checked=false;boot.fase=DRAKAR_BOUW.length-1;boot.bouw=0;boot.opWater=true;boot.romp=20;}
- // repareren: ACTIE ingedrukt houden bij de drakar
- if(keys.chop&&bijDrakar()&&boot.romp<100&&player.flauw===0){boot.repT+=dt;
+ // bij de drakar: kort op ACTIE = uitvaren, ACTIE ingedrukt houden = repareren
+ if(boot.druk>=0){if(keys.chop&&bijDrakar())boot.druk+=dt;
+  else{if(boot.druk<0.35&&bijDrakar()){const b=uitvaren();if(b)bericht={naam:'Drakar',...b,t:6,x:player.x,y:player.y};}boot.druk=-1;}}
+ if(keys.chop&&bijDrakar()&&boot.romp<100&&player.flauw===0&&boot.druk>=0.35){boot.repT+=dt;
   if(boot.repT>0.3){boot.repT=0;const gratis=document.getElementById('gratis').checked;
    if(!gratis&&heb('hout')<=0){if(!bericht)bericht={naam:'Drakar',tekst:'Je hebt geen hout meer. Hak eerst een paar bomen om.',t:3,x:player.x,y:player.y};}
    else{if(!gratis)neem('hout',1);boot.romp=Math.min(100,boot.romp+5);
@@ -496,7 +496,7 @@ function updateBoot(dt){
 function bootHint(){if(bijWerf()){const y=WERF.y-46;
   if(boot.bouw>0)return null;if(boot.fase>=DRAKAR_BOUW.length-1)return{x:WERF.x,y,t:'ACTIE: TE WATER LATEN'};
   return{x:WERF.x,y,t:kostTekst(DRAKAR_BOUW[boot.fase+1].kosten).toUpperCase()};}
- if(bijDrakar()&&boot.romp<100)return{x:DRAKAR.x,y:DRAKAR.y-46,t:'HOUD ACTIE: REPAREER '+boot.romp+'/100'};return null;}
+ if(bijDrakar())return{x:DRAKAR.x,y:DRAKAR.y-46,t:boot.romp<ZEE_MIN?'HOUD ACTIE: REPAREER '+boot.romp+'/100':boot.romp<100?'ACTIE: UITVAREN  HOUD: REPAREER':'ACTIE: UITVAREN'};return null;}
 // de werf: aangestampt zand met bokken, een stapel hout, een bord en het schip in aanbouw
 function drawWerfGrond(){const x=WERF.x,y=WERF.y;
  ctx.fillStyle='rgba(120,72,16,.18)';ctx.beginPath();ctx.ellipse(x,y-2,30,8,0,0,7);ctx.fill();   // aangestampt zand
@@ -510,6 +510,71 @@ function drawWerf(){const x=WERF.x,y=WERF.y;
   ctx.fillStyle='#000';ctx.fillRect(bx-7,by-16,15,10);ctx.fillStyle='#c48848';ctx.fillRect(bx-6,by-15,13,8);ctx.fillStyle='#e0b070';ctx.fillRect(bx-6,by-15,13,1);
   ctx.fillStyle='#503000';ctx.fillRect(bx-4,by-12,8,1);ctx.fillRect(bx-4,by-13,1,2);ctx.fillRect(bx+3,by-13,1,2);   // een bootje
   if(boot.bouw<=0&&Math.floor(tijd*2)%2){ctx.fillStyle='#f8b800';ctx.fillRect(bx-1,by-22,2,4);ctx.fillRect(bx-1,by-17,2,1);}}}
+
+// ============================================================ UITVAREN
+// Bij de drakar aan de steiger: kort op ACTIE en je vaart uit (de zee staat in testveld/zee.js). Op zee ligt je eigen eiland
+// in het midden, ZS keer verkleind, met de steiger op dezelfde plek. Meer je daar weer aan, dan stap je met ACTIE aan land.
+// Wat je op zee verdient (goud uit tonnen, hout van planken) gaat bij wat je draagt; gesneuvelde crew staat weer in het dorp om opnieuw in te huren.
+const ZS=8,ZEE_MIN=40;   // verkleining van het eiland op zee; zo heel moet de romp zijn om uit te varen
+const ZW=GEVECHT?900:1120,ZH=GEVECHT?660:820;   // grootte van de zee
+let zee=null,aanZee=false,zeeOp=false,zeeNeer=false;const zeeTik={};   // zeeTik: toetsen die kort zijn ingedrukt (sneller dan één beeld)
+const thuis=(()=>{const w=Math.ceil(WW/ZS),h=Math.ceil(WH/ZS),x=Math.round(ZW/2-w/2),y=Math.round(ZH/2-h/2);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x0=x+STEIGER.x/ZS,y0=y+STEIGER.water/ZS-1;
+ return{x,y,w,h,c,vast:(sx,sy)=>kustAt((sx-x)*ZS,(sy-y)*ZS)>=STRAND,dock:{a:Math.PI/2,x0,y0,x1:x0,y1:y0+6,ux:0,uy:1,len:6}};})();
+// het eiland zoals het er nu bij ligt: strand, wei, bos (alleen bomen die nog staan), paden, de beek en de gebouwen die al staan
+function tekenThuis(){const g=thuis.c.getContext('2d'),w=thuis.w,h=thuis.h,im=g.createImageData(w,h),d=im.data;
+ const soort=new Uint8Array(w*h),boom=new Uint8Array(w*h);
+ for(let py=0;py<h;py++)for(let px=0;px<w;px++)soort[py*w+px]=kustAt(px*ZS+ZS/2,py*ZS+ZS/2);
+ for(const t of trees)if(t.down===0){const X=Math.floor(t.x/ZS),Y=Math.floor(t.y/ZS);if(X>=0&&Y>=0&&X<w&&Y<h)boom[Y*w+X]=1;}
+ const zet=(i,c)=>{d[i*4]=c>>16;d[i*4+1]=c>>8&255;d[i*4+2]=c&255;d[i*4+3]=255;};
+ const isLand=(X,Y)=>X>=0&&Y>=0&&X<w&&Y<h&&soort[Y*w+X]>=STRAND;
+ for(let py=0;py<h;py++)for(let px=0;px<w;px++){const i=py*w+px,k=soort[i],wx=px*ZS+ZS/2,wy=py*ZS+ZS/2;
+  if(k<=SCHUIM){if(isLand(px+1,py)||isLand(px-1,py)||isLand(px,py+1)||isLand(px,py-1))zet(i,0x000000);   // zwarte omlijning
+   else if(k===SCHUIM)zet(i,(px+py)%3?0xa4e4fc:0xfcfcfc);else if(k===ONDIEP&&(px+py)%2===0)zet(i,0x3cbcfc);
+   continue;}
+  if(k===STRAND)zet(i,(px*7+py*3)%11?0xfcd8a8:0xf8b858);
+  else if(inBeek(wx,wy))zet(i,(px+py)%3?0x3cbcfc:0xa4e4fc);
+  else if(boom[i])zet(i,boom[i-w-1]?0x00a800:0xb8f818);                         // licht van linksboven
+  else if(boom[i-w-1])zet(i,0x005800);                                            // schaduw van het bos rechtsonder
+  else if(padMask[Math.round(wy)*WW+Math.round(wx)])zet(i,0xc88848);
+  else zet(i,(px+py)%2?0x58d854:0x4cc44c);}
+ g.putImageData(im,0,0);
+ for(const r of rocks){const X=Math.round(r.x/ZS),Y=Math.round(r.y/ZS);g.fillStyle='#000';g.fillRect(X-1,Y-1,3,2);g.fillStyle='#bcbcbc';g.fillRect(X-1,Y-1,2,1);}
+ for(const gb of gebouwen)if(gb.klaar){const X=Math.round(gb.x/ZS),Y=Math.round(gb.y/ZS);   // huisjes: rood dak, houten wand
+  g.fillStyle='#000';g.fillRect(X-3,Y-4,7,5);g.fillStyle='#a81000';g.fillRect(X-2,Y-3,5,2);g.fillStyle='#e45c10';g.fillRect(X-2,Y-3,5,1);g.fillStyle='#c88848';g.fillRect(X-2,Y-1,5,1);}
+}
+function maakZeeNu(){
+ const R=(a,b)=>[Math.round(a*ZW),Math.round(b*ZH)];
+ const eil=[[.13,.17,80,[[-14,-6,0],[10,-10,2],[2,4,1]]],[.5,.1,110,[[-8,-4,2],[12,0,2]]],[.86,.2,160,[[-12,-8,5],[8,-2,6]]],[.88,.74,200,[[0,-6,4]]],
+  [.6,.9,250,[[-10,-6,3],[10,-4,0],[0,6,7]]],[.14,.8,20,[[-6,-4,6],[8,-6,1]]],[.24,.48,340,[[0,-6,3],[-12,-2,7]]]]
+  .map(([a,b,d,t])=>{const[x,y]=R(a,b);return{x,y,d,t};});
+ const rocks=[[.3,.2],[.32,.22],[.7,.12],[.95,.45],[.06,.4],[.4,.8],[.78,.86],[.2,.64],[.72,.62],[.38,.34],[.9,.92],[.05,.95],[.62,.3]]
+  .map(([a,b])=>R(a,b)).filter(([x,y])=>!(x>thuis.x-20&&x<thuis.x+thuis.w+20&&y>thuis.y-20&&y<thuis.y+thuis.h+40));
+ return maakZee({ctx,img:{romp:img.romp,zeil:img.zeil,mini:img.mini,row:img.zrow,enemy:img.zvijand,island:img.zeiland,rock:img.zrots,barrel:img.zton,trees:img.tree,logs:img.log},
+  ww:ZW,wh:ZH,islands:eil,rocks,res:stand,crew:[],thuis,vijanden:GEVECHT?2:3,hb});}
+function knoppen(){$('bc').textContent=aanZee?'GOOI':'ACTIE';$('bs').textContent=aanZee?'REPAREER':'SCHILD';$('brun').hidden=aanZee;
+ document.querySelector('h1').textContent=aanZee?'VIKING OP ZEE':'VIKING DORP EN BOS';}
+function uitvaren(){const gratis=$('gratis').checked;
+ if(boot.romp<ZEE_MIN)return{tekst:`Zo kun je niet uitvaren: de romp is te kapot (${boot.romp}/100, minstens ${ZEE_MIN} nodig). Houd ACTIE ingedrukt om hem te repareren: 1 hout per +5.`};
+ if(!stand.crew&&!gratis)return{tekst:'Zonder crew kun je niet varen: er moet iemand roeien. Bouw een hut en huur crew in bij het langhuis.'};
+ if(!zee)zee=maakZeeNu();
+ tekenThuis();zee.aanThuis(boot.romp,crewNamen());zeeTik.up=zeeTik.down=false;
+ aanZee=true;bericht=null;player.chop=0;player.schild=false;for(const k in keys)keys[k]=false;zeeOp=zeeNeer=false;actieDruk=false;knoppen();return null;}
+function aanLand(){const s=zee.ship,p=player,roei=s.type!=='drakar';aanZee=false;
+ boot.opWater=true;boot.romp=roei?Math.min(ZEE_MIN-5,s.hull):s.hull;
+ // wie niet meer aan boord is, is gesneuveld: er staat een nieuwe rekruut van dat soort in het dorp
+ const nog=[...zee.crew];for(const n of npcs)if(n.weg){const i=nog.indexOf(n.naam.toLowerCase());if(i>=0)nog.splice(i,1);else n.weg=false;}
+ const weg=stand.crew-zee.crew.length;stand.crew=zee.crew.length;
+ p.x=STEIGER.x;p.y=STEIGER.water+12;p.dir='up';p.chop=0;p.t=0;for(const k in keys)keys[k]=false;actieDruk=false;knoppen();
+ bericht={naam:'Drakar',tekst:roei?`Je bent thuis, maar in de roeiboot. Je drakar ligt als wrak aan de steiger (romp ${boot.romp}/100): houd ACTIE ingedrukt om hem met hout te herstellen.`:
+  `Thuis! Je drakar ligt weer aan de steiger (romp ${boot.romp}/100).`+(weg>0?` ${weg} crew ${weg>1?'zijn':'is'} gesneuveld; in het langhuis kun je nieuwe crew inhuren.`:''),t:7,x:p.x,y:p.y};}
+// op zee: dezelfde toetsen en knoppen. Pijltjes sturen en hijsen/strijken het zeil, ACTIE of linkermuis gooit speren, R of SCHILD repareert.
+function zeeFrame(dt){
+ const tik=actieDruk||slaDruk;actieDruk=slaDruk=false;
+ if(tik&&zee.bijThuis()&&!zee.kaart.open){aanLand();return;}
+ if((keys.up||zeeTik.up)&&!zeeOp)zee.press('up');if((keys.down||zeeTik.down)&&!zeeNeer)zee.press('down');zeeOp=!!keys.up;zeeNeer=!!keys.down;zeeTik.up=zeeTik.down=false;
+ const zk={left:keys.left,right:keys.right,fire:(tik||keys.chop||keys.slaan)&&!zee.bijThuis(),repair:keys.repair||keys.schild||keys.muisSchild};
+ if(!zee.kaart.open)zee.update(dt,zk);zee.ontdek();zee.draw();if(zee.kaart.open)zee.kaartTekenen();}
 
 // ============================================================ UPDATE
 function update(dt){
@@ -527,7 +592,7 @@ function update(dt){
   else if(bijKist()){bericht={...openKist(bijKist()),t:5,x:p.x,y:p.y};}
   else if(bijOpslag()){bericht={...opslaan(),t:6,x:p.x,y:p.y};}
   else if(bijWerf()){bericht={naam:'Scheepswerf',...werfActie(),t:5,x:p.x,y:p.y};}
-  else if(bijDrakar()){bericht={naam:'Drakar',...drakarActie(),t:5,x:p.x,y:p.y};}
+  else if(bijDrakar()){boot.druk=0;}
   else begin_hak();}
  else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()&&!bijWerf()&&!bijKist()&&!bijOpslag())begin_hak();
  // muis: linkerknop slaat naar de muis toe
@@ -790,4 +855,4 @@ function draw(){
   ctx.font=FONT;ctx.textAlign='center';ctx.fillStyle='#fcfcfc';ctx.fillText('FLAUWGEVALLEN...',W/2,H/2);ctx.textAlign='left';}
  hud();tekstvak();}
 
-let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;if(!kaart.open)update(dt);if(!scene)kaart.ontdek(player.x,player.y,ZICHT);draw();if(kaart.open)kaartTekenen();requestAnimationFrame(loop);}
+let last=0;function loop(ts){const dt=Math.min(0.05,(ts-last)/1000||0)*(slow.checked?0.25:1);last=ts;if(aanZee){zeeFrame(dt);requestAnimationFrame(loop);return;}if(!kaart.open)update(dt);if(!scene)kaart.ontdek(player.x,player.y,ZICHT);draw();if(kaart.open)kaartTekenen();requestAnimationFrame(loop);}

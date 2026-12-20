@@ -168,7 +168,14 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - Bronbestanden: `testveld/wereld.src.html` (opmaak) en `testveld/wereld.script.js` (spel). `python3 tools/bouw_wereld.py` voegt ze samen en bakt de assets erin.
 - De wereld is **één groot eiland**: `LW×LH` = 1400×1040 px land met een rand zee van `ZEE=120` px eromheen, samen 1640×1280. Aron wilde het eiland groot. Het dorp (400×288) ligt in het midden, verschoven met `DX=(LW-400)/2+ZEE, DY=(LH-288)/2+ZEE`. Het beeld is 256×176.
 - **De kust** (`kust[]`): elke keer een andere, grillige vorm (vervormde ruis, met schiereilanden, baaien en soms een lagune), met strand, een schuimrand, ondiep water en diepe zee. Rond het dorp is het altijd land; losse stukjes land worden zandbanken. Aron wil geen ronde eilanden. In het ondiepe kun je waden (langzamer, je zakt weg), de diepe zee houdt je tegen. Wolven komen niet in het water.
-- Het pad naar het zuiden loopt door tot een **steiger** op het strand. Uitvaren kan hier nog niet; daarvoor is er het testveld varen.
+- Het pad naar het zuiden loopt door tot een **steiger** op het strand.
+- **Uitvaren**: bij de drakar aan de steiger is kort op ACTIE uitvaren en ACTIE vasthouden repareren. Je hebt minstens 1 crew nodig (behalve met "Gratis bouwen") en de romp moet minstens 40 zijn (`ZEE_MIN`).
+  - Op zee draait de zeecode uit `testveld/zee.js` (dezelfde als het testveld varen). De zee is `ZW×ZH` = 1120×820 (gevecht 900×660), met 7 kleine eilanden met steiger, rotsen, tonnen en 3 vijandige schepen.
+  - Je eigen eiland ligt in het midden, **8× verkleind** (`ZS`), getekend uit de echte kust, het bos (alleen bomen die nog staan), paden, de beek en de gebouwen die staan (`tekenThuis()`). De steiger ligt op dezelfde plek. Botsen gaat met de echte kust (`thuis.vast`).
+  - Besturing op zee: ←/→ sturen, ↑/↓ zeil, ACTIE/spatie of linkermuis gooit speren, R of de knop SCHILD (heet dan REPAREER) repareert bij een eiland, M de zeekaart.
+  - Meer je met gestreken zeil aan bij je eigen steiger ("THUIS!"), dan stap je met ACTIE aan land (`aanLand()`). Goud en hout van zee komen bij wat je draagt. Gesneuvelde crew telt af van `stand.crew`; een gesneuvelde ingehuurde dorpeling staat weer in het dorp als nieuwe rekruut.
+  - Zink je, dan vaar je in de roeiboot verder. Kom je zo thuis, dan ligt de drakar als wrak aan de steiger en herstel je hem met hout.
+  - Het land staat stil zolang je op zee bent (vijanden, dag en nacht).
 - **Scheepswerf** (`WERF`, links van de steiger): hier bouw je de drakar in 5 fasen (`DRAKAR_BOUW`: 8, 8, 12 en 12 hout, en als laatste 6 hout + 4 steen als ballast). Elke fase duurt 1,5 s. Daarna laat je hem met ACTIE te water en ligt hij aan de steiger, met je ingehuurde crew zichtbaar aan boord.
   - Kapot (romp onder 100): houd ACTIE ingedrukt bij het schip, 1 hout per +5. Onder 30 is de mast afgebroken en lekt hij.
   - De optie "Drakar kapot" maakt het schip meteen af en zet de romp op 20, om repareren te testen. "Gratis bouwen" geldt ook voor de werf.
@@ -221,7 +228,7 @@ Dezelfde code als het eiland, maar met `?gevecht` in de URL (`GEVECHT`):
 - Extra opties: **Onkwetsbaar**, **BARBAREN TERUG** (het dorp opnieuw neerzetten, `barbarenTerug()`) en **HEALTH VOL**.
 
 ## Testveld varen — `testveld/varen.html`
-- Het testveld bestaat uit twee bronbestanden: de opmaak in `testveld/varen.src.html` en het spel in `testveld/varen.script.js`. Met `python3 tools/bouw_varen.py` worden ze samengevoegd en worden alle assets erin gebakken.
+- Het testveld bestaat uit de opmaak in `testveld/varen.src.html`, de zeecode in `testveld/zee.js` (`maakZee()`, gedeeld met de eilandwereld) en een dun omhulsel in `testveld/varen.script.js` (wereld, eilanden, toetsen). Met `python3 tools/bouw_varen.py` worden ze samengevoegd en worden alle assets erin gebakken.
 - De wereld is 768×528 px en de camera volgt het schip. Rechtsonder staat een minikaart, waarop vijanden zwart zijn.
 
 ### Varen
@@ -312,4 +319,4 @@ Alle vijanden uit de lijst zijn gebouwd (zie Avontuur bij het testveld dorp en b
 - Iconen voor **hout, goud en eten**, plus een HUD met de drie balken.
 - Animaties voor de crew: lopen naar boven, links en rechts (de voorkant is er al).
 - Slaan en schild met de muis ook in het testveld lopen en het testveld dorp (nu alleen in de eilandwereld).
-- Op zee: steden om te plunderen.
+- Op zee: steden om te plunderen, en de andere eilanden betreden (nu kun je er alleen aanmeren en repareren).
