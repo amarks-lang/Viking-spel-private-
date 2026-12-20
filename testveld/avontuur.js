@@ -278,7 +278,8 @@ function updSchoten(dt){const p=player;
   if(!weg&&s.g<0&&(trees.some(t=>t.down===0&&Math.abs(t.x-s.x)<5&&Math.abs(t.y-2-s.y)<4)||obstakels.some(o=>s.x>o.x&&s.x<o.x+o.w&&s.y>o.y-6&&s.y<o.y+o.h)))weg=true;
   if(!weg&&s.g>=0&&grotten[s.g].mask[Math.round(s.y)*grotten[s.g].w+Math.round(s.x)]!==1)weg=true;
   if(!weg&&p.flauw===0&&Math.hypot(p.x-s.x,(p.y-4-s.y)*1.3)<8){weg=true;
-   if(s.soort==='web'){p.web=3;zweef('VAST!','#fcfcfc');}else if(p.hurt<=0)raakSpeler(s.schade,s.bron);}
+   const bx=s.x-s.vx*0.3,by=s.y-s.vy*0.3;
+   if(schildBlokt(bx,by)){if(p.hurt<=0||s.soort==='web')blok(bx,by);}else if(s.soort==='web'){p.web=3;zweef('VAST!','#fcfcfc');}else if(p.hurt<=0)raakSpeler(s.schade,{x:bx,y:by});}
   if(weg){if(s.soort==='steen')for(let k=0;k<5;k++)parts.push({x:s.x,y:s.y,vx:(Math.random()*2-1)*40,vy:-Math.random()*40,life:0.4,c:'#8c8c8c'});schoten.splice(i,1);}}}
 
 // --- de grote update van alle vijanden in deze scène

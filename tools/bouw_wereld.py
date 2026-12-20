@@ -5,7 +5,7 @@ b=lambda p: base64.b64encode(open(os.path.join(R,p),'rb').read()).decode()
 html=open(os.path.join(R,'testveld/wereld.src.html')).read()
 js='\n'.join(open(os.path.join(R,'testveld',f)).read() for f in ('kaart.js','drakar.js','wereld.script.js','avontuur.js'))
 js=js.replace('__PLEK__',open(os.path.join(R,'assets/bos/plekken.json')).read().strip())
-for k,p in [('__SPELER__','assets/speler/speler_spritesheet.png'),('__BOMEN__','assets/wereld/bomen_spritesheet.png'),
+for k,p in [('__SPELER__','assets/speler/speler_spritesheet.png'),('__VECHTEN__','assets/speler/speler_vechten.png'),('__BOMEN__','assets/wereld/bomen_spritesheet.png'),
             ('__BLOKKEN__','assets/wereld/houtblokken_spritesheet.png'),('__CREW__','assets/crew/crew_lopen.png'),
             ('__LANGHUIS__','assets/dorp/langhuis.png'),('__HUT__','assets/dorp/hut.png'),('__SMIDSE__','assets/dorp/smidse.png'),
             ('__OPSLAG__','assets/dorp/opslag.png'),('__KRAAM__','assets/dorp/kraam.png'),

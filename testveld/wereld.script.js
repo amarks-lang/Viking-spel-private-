@@ -2,7 +2,7 @@
 // Hak hout en steen, bouw de stad stap voor stap op, en pas op voor wolven in het bos.
 // Ruïnes, grotten, vijandige dorpen, de andere vijanden en de opdrachten staan in testveld/avontuur.js.
 // Bouwen: python3 tools/bouw_wereld.py
-const IMG={sheet:'data:image/png;base64,__SPELER__',tree:'data:image/png;base64,__BOMEN__',log:'data:image/png;base64,__BLOKKEN__',
+const IMG={sheet:'data:image/png;base64,__SPELER__',vechten:'data:image/png;base64,__VECHTEN__',tree:'data:image/png;base64,__BOMEN__',log:'data:image/png;base64,__BLOKKEN__',
  crew:'data:image/png;base64,__CREW__',langhuis:'data:image/png;base64,__LANGHUIS__',hut:'data:image/png;base64,__HUT__',
  smidse:'data:image/png;base64,__SMIDSE__',opslag:'data:image/png;base64,__OPSLAG__',kraam:'data:image/png;base64,__KRAAM__',
  rots:'data:image/png;base64,__STENEN__',steen:'data:image/png;base64,__STEENBLOK__',wolf:'data:image/png;base64,__WOLF__',
@@ -225,7 +225,7 @@ const npcVoet=n=>({x:n.x-5,y:n.y-3,w:10,h:4});
 
 // --- speler en spelstand
 const START={x:DORP.x,y:DORP.y-30};
-const player={x:START.x,y:START.y,dir:'down',face:1,moving:false,t:0,chop:0,hit:false,hurt:0,flauw:0};
+const player={x:START.x,y:START.y,dir:'down',face:1,moving:false,t:0,chop:0,hit:false,hurt:0,flauw:0,hakDir:'right',schild:false};
 const SPEED=48,SPRINT=1.8;
 const stand=GEVECHT?{hout:12,steen:6,goud:30,crew:0,health:100}:{hout:0,steen:0,goud:10,crew:0,health:70};
 if(GEVECHT)for(const id of['opslag','kraam'])gebouw(id).klaar=true;   // testveld gevecht: opslag en kraam staan er al
@@ -324,11 +324,18 @@ function raakWolf(w){if(w.dood>0||w.weg>0)return;w.hp--;w.flash=0.3;shake=0.1;
  if(w.hp<=0){sterf(w);
   for(const o of vijanden)if(o!==w&&o.hol===w.hol&&o.dood===0&&o.weg<=0&&(o.st==='jacht'||o.st==='alarm')&&Math.random()<0.5){o.st='terug';o.t=0;} // soms schrikt de roedel
  } else {w.st='afstand';w.t=0.45;}}
-function raakSpeler(dmg,bron){const p=player;if(onkwetsbaar())dmg=0;stand.health=Math.max(0,stand.health-dmg);p.hurt=0.9;shake=0.25;zweef('-'+dmg,'#f83800');
+// het schild houdt alles tegen wat van voren komt (binnen zo'n 70 graden van de kant waar je schild naar wijst)
+function schildBlokt(bx,by){const p=player;if(!p.schild)return false;const[ux,uy]=KDIR[p.dir]||[0,1],n=Math.hypot(ux,uy),
+ vx=bx-p.x,vy=by-p.y,m=Math.hypot(vx,vy)||1;return (ux*vx+uy*vy)/(n*m)>0.33;}
+function blok(bx,by){const p=player;p.hurt=0.25;zweef('BLOK!','#fcfcfc');shake=0.08;
+ const[ux,uy]=KDIR[p.dir]||[0,1],n=Math.hypot(ux,uy);
+ for(let i=0;i<6;i++)parts.push({x:p.x+ux/n*8,y:p.y-8+uy/n*5,vx:(Math.random()*2-1)*50,vy:-Math.random()*50,life:0.3,c:i%2?'#f8b800':'#fcfcfc'});
+ const a=Math.atan2(p.y-by,p.x-bx);for(let i=0;i<4;i++){const nx=p.x+Math.cos(a)*1,ny=p.y+Math.sin(a)*1;if(!blocked(nx,ny)){p.x=nx;p.y=ny;}}}
+function raakSpeler(dmg,bron){const p=player;if(schildBlokt(bron.x,bron.y)){blok(bron.x,bron.y);return;}if(onkwetsbaar())dmg=0;stand.health=Math.max(0,stand.health-dmg);p.hurt=0.9;shake=0.25;zweef('-'+dmg,'#f83800');
  const a=Math.atan2(p.y-bron.y,p.x-bron.x);for(let i=0;i<10;i++){const nx=p.x+Math.cos(a)*1.4,ny=p.y+Math.sin(a)*1.4;if(!blocked(nx,ny)){p.x=nx;p.y=ny;}}}
 
 // ============================================================ INVOER (zelfde als het testveld lopen)
-const keys={};const map={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'chop',KeyJ:'chop',KeyE:'chop',ShiftLeft:'run',ShiftRight:'run'};
+const keys={};const map={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'chop',KeyJ:'chop',KeyE:'chop',ShiftLeft:'run',ShiftRight:'run',KeyQ:'schild',KeyK:'schild'};
 let actieDruk=false;
 addEventListener('keydown',e=>{if(e.code==='KeyM'){e.preventDefault();if(!e.repeat)kaartWissel();return;}if(kaart.open)return;const k=map[e.code];if(k){if(k==='chop'&&!e.repeat)actieDruk=true;keys[k]=true;e.preventDefault();}});
 addEventListener('keyup',e=>{const k=map[e.code];if(k){keys[k]=false;e.preventDefault();}});
@@ -336,6 +343,18 @@ document.querySelectorAll('.acts button[data-k]').forEach(b=>{const k=b.dataset.
  const on=e=>{e.preventDefault();if(k==='chop')actieDruk=true;keys[k]=true;b.classList.add('on')},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('on')};
  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
+// de muis: linkerknop = slaan (vasthouden blijft slaan), rechterknop = schild (vasthouden). Je richt op de muis.
+const doek=document.getElementById('game'),muis={x:0,y:0,op:false};
+function muisPlek(e){const r=doek.getBoundingClientRect();muis.x=(e.clientX-r.left)*W/r.width;muis.y=(e.clientY-r.top)*H/r.height;}
+doek.addEventListener('mousedown',e=>{if(kaart.open)return;muisPlek(e);muis.op=true;e.preventDefault();
+ if(e.button===0){keys.slaan=true;slaDruk=true;}else if(e.button===2)keys.muisSchild=true;});
+doek.addEventListener('mousemove',muisPlek);
+addEventListener('mouseup',e=>{if(e.button===0)keys.slaan=false;else if(e.button===2)keys.muisSchild=false;});
+doek.addEventListener('contextmenu',e=>e.preventDefault());
+let slaDruk=false;
+// de richting (een van de acht) van de speler naar de muis
+function muisRichting(){const p=player,dx=camX+muis.x-p.x,dy=camY+muis.y-(p.y-8);return richting8(dx,dy);}
+function richting8(dx,dy){const a=Math.round(Math.atan2(dy,dx)/(Math.PI/4));return['right','downright','down','downleft','left','upleft','up','upright'][(a+8)%8];}
 
 // ============================================================ KAART (M) MET FOG OF WAR
 // Je ziet op de kaart alleen wat je al hebt gezien. Code in testveld/kaart.js.
@@ -401,17 +420,28 @@ function doelVoorBijl(){const p=player;let best=null,bd=1e9;
  for(const r of rocks)if(r.hp>0)kijk(r,'rots',22,11);
  for(const w of vijanden)if(w.dood===0&&w.weg<=0&&hier(w))kijk(w,'wolf',16+(VIJAND[w.type].breed||(VIJAND[w.type].voet||[12])[0])/2,14);
  return best;}
+// wat raakt de bijl als je in richting dir slaat? Alles in een strook voor je, het dichtstbij eerst.
+function doelInRichting(dir){const p=player,[ux0,uy0]=KDIR[dir]||[1,0],n=Math.hypot(ux0,uy0),ux=ux0/n,uy=uy0/n;let best=null,bd=1e9;
+ const kijk=(o,soort,bereik,breed)=>{const vx=o.x-p.x,vy=(o.y-p.y)*1.3,langs=vx*ux+vy*uy,dwars=Math.abs(vx*uy-vy*ux);
+  if(langs>-3&&langs<bereik&&dwars<breed){const d=langs+dwars*0.5;if(d<bd){bd=d;best={o,soort};}}};
+ const vw=w=>VIJAND[w.type].breed||(VIJAND[w.type].voet||[12])[0];
+ if(!scene){for(const t of trees)if(t.down===0)kijk(t,'boom',22,12);for(const r of rocks)if(r.hp>0)kijk(r,'rots',24,14);}
+ for(const w of vijanden)if(w.dood===0&&w.weg<=0&&hier(w))kijk(w,'wolf',18+vw(w)/2,10+vw(w)/2);
+ return best;}
+function zetRichting(dir){const p=player;p.hakDir=dir;p.dir=dir;if(dir.includes('right'))p.face=1;else if(dir.includes('left'))p.face=-1;}
+function begin_hak(dir){const p=player;p.chop=0.0001;p.schild=false;
+ if(!dir){const d=doelInRichting(p.dir)?null:doelVoorBijl();dir=d?richting8(d.o.x-p.x,(d.o.y-p.y)*1.3):p.dir;}zetRichting(dir);}   // toetsenbord: eerst waar je heen kijkt, anders het dichtstbij
 function nearestNpc(){let best=null,bd=22;
  for(const n of npcs){if(!npcHier(n))continue;const d=Math.hypot(n.x-player.x,(n.y-player.y)*1.4);if(d<bd){bd=d;best=n;}}return best;}
 function bijDrakar(){return boot.opWater&&Math.hypot(DRAKAR.x-player.x,(DRAKAR.y-12-player.y)*1.2)<26;}
 function bijWerf(){return !boot.opWater&&Math.hypot(WERF.x-player.x,(WERF.y-3-player.y)*1.4)<30;}
 function bijBord(){let best=null,bd=20;for(const g of bouwplaatsen()){const b=bordPos(g),d=Math.hypot(b.x-player.x,(b.y-player.y)*1.4);if(d<bd){bd=d;best=g;}}return best;}
 
-function hak(){const p=player,d=doelVoorBijl();if(!d||Math.sign(d.o.x-p.x||p.face)!==p.face)return;const o=d.o;
+function hak(){const p=player,d=doelInRichting(p.hakDir);if(!d)return;const o=d.o;
  if(d.soort==='wolf'){raakVijand(o);return;}
  if(d.soort==='rots'){o.hp--;o.shake=0.2;
   for(let i=0;i<6;i++)parts.push({x:o.x+(Math.random()*10-5),y:o.y-6-Math.random()*6,vx:(Math.random()*2-1)*50,vy:-Math.random()*60,life:0.4,c:i%3?'#bcbcbc':'#fcfcfc'});
-  parts.push({x:o.x-p.face*4,y:o.y-8,vx:0,vy:-10,life:0.15,c:'#f8b800'});   // vonk
+  parts.push({x:o.x-(o.x-p.x)*0.3,y:o.y-8,vx:0,vy:-10,life:0.15,c:'#f8b800'});   // vonk
   if(o.hp===2||o.hp===0)for(let i=0;i<(o.hp?1:2);i++)logs.push({steen:o.soort,x:o.x+(Math.random()*16-8),y:o.y+4+Math.random()*5,z:6,vz:35,bob:0});
   if(o.hp<=0)o.leeg=40;return;}
  o.hp--;o.shake=0.2;
@@ -498,15 +528,21 @@ function update(dt){
   else if(bijOpslag()){bericht={...opslaan(),t:6,x:p.x,y:p.y};}
   else if(bijWerf()){bericht={naam:'Scheepswerf',...werfActie(),t:5,x:p.x,y:p.y};}
   else if(bijDrakar()){bericht={naam:'Drakar',...drakarActie(),t:5,x:p.x,y:p.y};}
-  else{p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}}
- else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()&&!bijWerf()&&!bijKist()&&!bijOpslag()){p.chop=0.0001;const d=doelVoorBijl();if(d)p.face=d.o.x>=p.x?1:-1;}
+  else begin_hak();}
+ else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()&&!bijWerf()&&!bijKist()&&!bijOpslag())begin_hak();
+ // muis: linkerknop slaat naar de muis toe
+ const sla=(slaDruk||keys.slaan)&&p.flauw===0&&!kaart.open;slaDruk=false;
+ if(sla&&p.chop===0)begin_hak(muisRichting());
+ // schild: rechtermuisknop (naar de muis gericht) of Q
+ p.schild=p.chop===0&&p.flauw===0&&!!(keys.muisSchild||keys.schild);
+ if(p.schild&&keys.muisSchild)zetRichting(muisRichting());
  if(p.chop>0){p.chop+=dt;if(p.chop>0.15&&!p.hit){p.hit=true;hak();}if(p.chop>0.38){p.chop=0;p.hit=false;}}
  let dx=0,dy=0;
  if(p.chop===0&&p.flauw===0){if(keys.left)dx--;if(keys.right)dx++;if(keys.up)dy--;if(keys.down)dy++;}
  p.moving=!!(dx||dy);
  if(p.moving){const n=Math.hypot(dx,dy);dx/=n;dy/=n;
-  if(dx)p.face=Math.sign(dx);p.dir=(dy?(dy>0?'down':'up'):'')+(dx?(dx>0?'right':'left'):'');
-  const sp=SPEED*(keys.run||runToggle?SPRINT:1)*(p.inWater?0.55:1)*(p.web>0?0.45:1);p.run=sp>SPEED;const nx=p.x+dx*sp*dt,ny=p.y+dy*sp*dt;
+  if(!(p.schild&&keys.muisSchild)){if(dx)p.face=Math.sign(dx);p.dir=(dy?(dy>0?'down':'up'):'')+(dx?(dx>0?'right':'left'):'');}
+  const sp=SPEED*(p.schild?0.5:keys.run||runToggle?SPRINT:1)*(p.inWater?0.55:1)*(p.web>0?0.45:1);p.run=sp>SPEED;const nx=p.x+dx*sp*dt,ny=p.y+dy*sp*dt;
   const ox=p.x,oy=p.y;
   if(!blocked(nx,p.y))p.x=nx;if(!blocked(p.x,ny))p.y=ny;p.t+=dt*(p.run?1.6:1);
   stepDist+=Math.hypot(p.x-ox,p.y-oy);
@@ -560,13 +596,27 @@ function update(dt){
 // ============================================================ TEKENEN
 function drawPlayer(){const p=player;let row,col,flip=false;
  if(p.hurt>0.3&&Math.floor(tijd*20)%2)return;   // knipperen na een beet
+ const sink0=p.inWater?2:0;
+ if(p.chop>0||p.schild){   // hakken en schild: eigen sheet met 32x32-vakken (tools/speler_vechten.py), voeten op (16, 29)
+  const R=RICHTING_RIJ[p.chop>0?p.hakDir:p.dir];let rij,kol;
+  if(p.chop>0){rij=R;kol=p.chop<0.15?0:1;}else{rij=8+R;kol=p.moving?[1,0,2,0][Math.floor(p.t/0.15)%4]:0;}
+  const x=Math.round(p.x-16),y=Math.round(p.y-29)+sink0,h=p.inWater?27:32;
+  ctx.drawImage(img.vechten,kol*32,rij*32,32,h,x,y,32,h);
+  if(p.chop>=0.15&&p.chop<0.3)tekenZwiep(p);
+  if(p.inWater)waterRand(x+6,y+8+19);return;}
  if(p.chop>0){row=3;col=p.chop<0.15?0:1;flip=p.face<0;}
  else{row={down:0,up:1,right:2,left:4,downright:5,downleft:6,upright:7,upleft:8}[p.dir];col=p.moving?[1,0,2,0][Math.floor(p.t/0.15)%4]:0;}
  const sink=p.inWater?2:0,sh=p.inWater?19:24;const x=Math.round(p.x-10),y=Math.round(p.y-21)+sink;
  ctx.save();if(flip){ctx.translate(x+20,y);ctx.scale(-1,1);ctx.drawImage(img.sheet,col*20,row*24,20,sh,0,0,20,sh);}
  else ctx.drawImage(img.sheet,col*20,row*24,20,sh,x,y,20,sh);ctx.restore();
- if(p.inWater){const wy=y+sh;ctx.fillStyle='#a4e4fc';ctx.fillRect(x+2,wy-1,16,1);ctx.fillStyle='#fcfcfc';
-  const o=Math.floor(flowT*8)%4;ctx.fillRect(x+1+o,wy-1,2,1);ctx.fillRect(x+10+o,wy-1,2,1);}}
+ if(p.inWater)waterRand(x,y+sh);}
+function waterRand(x,wy){ctx.fillStyle='#a4e4fc';ctx.fillRect(x+2,wy-1,16,1);ctx.fillStyle='#fcfcfc';
+ const o=Math.floor(flowT*8)%4;ctx.fillRect(x+1+o,wy-1,2,1);ctx.fillRect(x+10+o,wy-1,2,1);}
+const RICHTING_RIJ={down:0,up:1,right:2,left:3,downright:4,downleft:5,upright:6,upleft:7};
+// de zwiep van de bijl: een boogje witte pixels in de slagrichting
+function tekenZwiep(p){const[ux,uy]=KDIR[p.hakDir],a0=Math.atan2(uy,ux),k=(p.chop-0.15)/0.15;
+ for(let i=0;i<9;i++){const a=a0-0.9+i*0.225;if(i/8>k+0.3)break;const r=13;
+  ctx.fillStyle=i/8<k-0.4?'#a4e4fc':'#fcfcfc';ctx.fillRect(Math.round(p.x+Math.cos(a)*r),Math.round(p.y-9+Math.sin(a)*r*0.75),1,1);}}
 function drawTree(t){const x=Math.round(t.x-16),y=Math.round(t.y-38);
  if(t.down>0){ctx.drawImage(img.tree,128,t.k*40,32,40,x,y,32,40);return;}
  const s=t.shake>0?Math.round(Math.sin(t.shake*80)*1.5):0;

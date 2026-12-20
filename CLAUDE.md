@@ -70,6 +70,13 @@ Het speler-figuur is gebaseerd op de originele schets in `assets/concept/origine
 - De sheet wordt gemaakt door `tools/speler.py`: met de hand gepixelde lagen (benen, romp, armen, hoofd, bijl) die per frame worden samengesteld.
 - Bij de stapframes zakt het lijf 1 px, komt één voet van de grond en zwaaien de armen tegengesteld mee.
 
+### Speler vechten — `assets/speler/speler_vechten.png`
+- Hakken en het schild in **alle acht richtingen**. Elk vak is **32×32**: het lijf staat erin als een gewoon frame, verschoven met (6, 8). De voeten staan op `(16, 29)`, dus het ankerpunt is `x - 16, y - 29`.
+- Rij 0-7 hakken (kolom 0 uithalen, 1 slaan), rij 8-15 schild (kolom 0 stil, 1 stap L, 2 stap R). Richtingvolgorde: onder, boven, rechts, links, rechts-onder, links-onder, rechts-boven, links-boven.
+- De bijl blijft in de rechterhand en het schild in de linkerhand; niets wordt gespiegeld. Een hand achter het lijf wordt eerst (en donkerder) getekend.
+- Het schild is rond, rood en goud in vieren met een stalen knop; van achteren zie je de planken en de handgreep.
+- Gemaakt door `tools/speler_vechten.py`, met de lagen uit `tools/speler.py`.
+
 ### Crew en NPC's — `assets/crew/`
 Elk figuur is 20×24 px en staat ook in `crew_spritesheet.png`, telkens 20 px breed.
 
@@ -199,6 +206,9 @@ Het testveld lopen (bos met beek) en het testveld dorp samen in één wereld.
 - **Health zakt niet vanzelf** (Aron wilde dat niet), alleen door treffers. Eten bij de kraam (+25) en zwijnenvlees (+20) maken je beter.
 - Health 0 betekent flauwvallen: je wordt wakker bij het langhuis met 50 health en je bent **alles kwijt wat je bij je draagt** (hout, steen, goud, huiden, vachten; `verliesAlles()`). De crew blijft.
 - **Opslag**: staat de opslag, dan leg je met ACTIE voor de deur alles wat je draagt erin (`opslag`, `opslaan()`). Dat is veilig in het dorp. Bouwen, de drakar bouwen en repareren, crew inhuren, eten kopen en opdrachten betalen gaat eerst met wat je draagt en dan uit de opslag (`heb()` en `neem()`).
+- **Slaan en schild met de muis** (Aron wilde dat zo): de **linkermuisknop** slaat met de bijl naar de muis toe, in een van de acht richtingen (vasthouden blijft slaan). De **rechtermuisknop** houdt het schild omhoog, ook naar de muis gericht. Zonder muis: SPATIE/ACTIE hakt (eerst in je kijkrichting, anders naar het dichtstbijzijnde doel) en `Q` of de knop SCHILD is het schild.
+  - De bijl raakt wat in een strook vóór je ligt (`doelInRichting()`); tijdens de slag tekent het spel een witte zwiep.
+  - Het schild houdt alles tegen wat binnen zo'n 70° van voren komt (`schildBlokt()`): beten, klappen, pijlen, stenen en web ("BLOK!"). Met het schild loop je half zo snel en kun je niet sprinten of hakken.
 - HUD: hout, steen, goud, crew en health, plus huiden en vachten als je die hebt. Rechtsonder staat een minikaart van ongeveer 64 px breed.
 
 - **Kaart (M) met fog of war**: net als op zee (zie hieronder), met een zicht van **80 px** rond de speler. Op de kaart: gras, bos, paden, de beek, bomen, rotsen en wolvenholen; gebouwen die al staan als huisje, het volgende bouwbord knippert, en wolven alleen als ze nu in zicht zijn. Ook de minikaart zit onder de mist. Knop KAART op touchscreens.
@@ -301,5 +311,5 @@ Alle vijanden uit de lijst zijn gebouwd (zie Avontuur bij het testveld dorp en b
 ## Volgende stappen
 - Iconen voor **hout, goud en eten**, plus een HUD met de drie balken.
 - Animaties voor de crew: lopen naar boven, links en rechts (de voorkant is er al).
-- Een eigen hak-animatie naar links, zodat de bijl ook daar in de rechterhand blijft.
+- Slaan en schild met de muis ook in het testveld lopen en het testveld dorp (nu alleen in de eilandwereld).
 - Op zee: steden om te plunderen.
