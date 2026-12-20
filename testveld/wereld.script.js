@@ -12,13 +12,14 @@ const IMG={sheet:'data:image/png;base64,__SPELER__',vechten:'data:image/png;base
  zrow:'data:image/png;base64,__ROW__',zvijand:'data:image/png;base64,__ENEMY__',zeiland:'data:image/png;base64,__ISLAND__',zrots:'data:image/png;base64,__ROCK__',zton:'data:image/png;base64,__BARREL__'};
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');ctx.imageSmoothingEnabled=false;
 const W=cv.width,H=cv.height;            // beeld 256x176
-// ?gevecht in de URL: het testveld gevecht. Een kleiner eiland met naast ons dorp één klein barbarendorp, zonder wolven, ruïnes en grotten.
+// Dit is het hele spel: dorp, bos, vijanden, werf en zee in één wereld.
+// ?gevecht in de URL: een kleiner oefeneiland met alleen het barbarendorp, zonder wolven, ruïnes en grotten.
 const GEVECHT=new URLSearchParams(location.search).has('gevecht');
 // De wereld is één groot eiland: het land (LW x LH) met een rand zee van ZEE px eromheen.
 const LW=GEVECHT?1000:1400,LH=GEVECHT?640:1040,ZEE=120,WW=LW+2*ZEE,WH=LH+2*ZEE;   // wereld, de camera volgt de speler
 const DX=(LW-400)/2+ZEE,DY=(LH-288)/2+ZEE;              // het dorp (400x288) ligt in het midden
 const DORP={x:LW/2+ZEE,y:LH/2+ZEE,rx:240,ry:175};   // open plek rond het dorp: hier groeit geen bos
-const BARBAREN=GEVECHT?{x:DORP.x+330,y:DORP.y-50}:null;   // testveld gevecht: hier ligt het barbarendorp
+const BARBAREN={x:DORP.x+330,y:DORP.y-50};   // hier, rechts van ons dorp, ligt altijd het barbarendorp (het eerste vijandige dorp)
 const img={};let loaded=0;const NIMG=Object.keys(IMG).length;
 for(const k in IMG){img[k]=new Image();img[k].onload=()=>{if(++loaded===NIMG)requestAnimationFrame(loop)};img[k].src=IMG[k];}
 const FONT='8px "Press Start 2P", monospace',KLEIN='6px "Press Start 2P", monospace';
@@ -81,7 +82,7 @@ const kust=new Uint8Array(WW*WH);
   const wx=x+170*(ruis(x/260,y/260,ZAAD+21)-0.5),wy=y+170*(ruis(x/260+9,y/260,ZAAD+22)-0.5);   // vervormd: geen ronde vormen
   const v=1.05-r*r*1.25+1.0*(fbm(wx/280,wy/280,ZAAD+11)-0.5)+0.28*(ruis(x/80,y/80,ZAAD+12)-0.5)+0.04*(ruis(x/14,y/14,ZAAD+13)-0.5)
    +0.7*Math.max(0,1-dorpAfst(x,y)/1.7)-(r>0.97?(r-0.97)*8:0)
-   +(BARBAREN?0.8*Math.max(0,1-Math.hypot((x-BARBAREN.x)/170,(y-BARBAREN.y)/120)):0);   // testveld gevecht: ook land rond het barbarendorp
+   +0.8*Math.max(0,1-Math.hypot((x-BARBAREN.x)/170,(y-BARBAREN.y)/120));   // ook altijd land rond het barbarendorp
   kust[y*WW+x]=v>T+0.03?LAND:v>T?STRAND:v>T-0.05?ONDIEP:ZDIEP;}
  // losse stukjes land die niet aan het eiland vastzitten worden ondiepe zandbanken
  const vast=new Uint8Array(WW*WH),st=[Math.round(DORP.y)*WW+Math.round(DORP.x)];vast[st[0]]=1;
@@ -94,7 +95,7 @@ const kustAt=(x,y)=>{x=Math.round(x);y=Math.round(y);return x<0||y<0||x>=WW||y>=
 const binnen=(x,y,m)=>kustAt(x,y)===LAND&&kustAt(x-m,y)===LAND&&kustAt(x+m,y)===LAND&&kustAt(x,y-m*0.7)===LAND&&kustAt(x,y+m*0.7)===LAND;
 
 // --- beek: ontspringt in het noorden van het eiland en stroomt naar zee, links of rechts van het dorp
-const beekX0=rnd()<0.5||GEVECHT?ZEE+LW*0.13+rnd()*LW*0.1:WW-ZEE-LW*0.13-rnd()*LW*0.1,beekF=rnd()*6;
+const beekX0=(rnd(),ZEE+LW*0.13+rnd()*LW*0.1),beekF=rnd()*6;   // de beek loopt links van het dorp: rechts ligt het barbarendorp
 const cxAt=y=>beekX0+22*Math.sin(y/46+beekF)+9*Math.sin(y/17+beekF*2);
 let BRON=0;while(BRON<WH-1&&!binnen(cxAt(BRON),BRON,30))BRON++;BRON+=30;   // de bron ligt een stuk landinwaarts
 const WL=[],WR=[];for(let y=0;y<WH;y++){const c=cxAt(y),b=y<BRON?-1:Math.min(1,(y-BRON)/24);   // bij de bron is de beek nog smal
@@ -160,13 +161,18 @@ for(let i=rocks.length-1;i>=0;i--)if(opWerf(rocks[i].x,rocks[i].y,8))rocks.splic
 // open plekken voor later: ruïnes en vijandige dorpen. Hier groeit geen bos en ligt geen hol.
 const PLEKKEN=[];
 for(let i=0;i<4000&&PLEKKEN.length<(GEVECHT?0:4);i++){const x=60+rnd()*(WW-120),y=60+rnd()*(WH-120);
- if(!binnen(x,y,70)||dorpAfst(x,y)<1.9||bijWater(x,y,40)||opPad(x,y,30)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<220)continue;
+ if(!binnen(x,y,70)||dorpAfst(x,y)<1.9||Math.hypot(x-BARBAREN.x,y-BARBAREN.y)<240||bijWater(x,y,40)||opPad(x,y,30)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<220)continue;
  if(PLEKKEN.some(q=>Math.hypot(q.x-x,q.y-y)<340))continue;PLEKKEN.push({x:Math.round(x),y:Math.round(y),r:50});}
 for(const q of PLEKKEN){for(let i=trees.length-1;i>=0;i--)if(Math.hypot(trees[i].x-q.x,(trees[i].y-q.y)*1.3)<q.r)trees.splice(i,1);
  for(let i=rocks.length-1;i>=0;i--)if(Math.hypot(rocks[i].x-q.x,rocks[i].y-q.y)<q.r)rocks.splice(i,1);}
+// een open strook van ons dorp naar het barbarendorp, zodat je er zonder hakken heen kunt lopen
+{const ax=DORP.x+150,ay=DORP.y-15,bx=BARBAREN.x,by=BARBAREN.y,L=Math.hypot(bx-ax,by-ay);
+ const opStrook=(x,y)=>{const t=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(y-ay)*(by-ay))/(L*L)));return Math.hypot(x-ax-t*(bx-ax),y-ay-t*(by-ay))<34;};
+ for(let i=trees.length-1;i>=0;i--)if(opStrook(trees[i].x,trees[i].y))trees.splice(i,1);
+ for(let i=rocks.length-1;i>=0;i--)if(opStrook(rocks[i].x,rocks[i].y))rocks.splice(i,1);}
 // wolvenholen: diep in het bos, ver van het dorp
 {const kand=[];for(let i=0;i<900;i++){const x=40+rnd()*(WW-80),y=50+rnd()*(WH-90);
-  if(!binnen(x,y,50)||dorpAfst(x,y)<1.5||bijWater(x,y,20)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<200||PLEKKEN.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+90))continue;kand.push({x,y,n:dicht(x,y)});}
+  if(!binnen(x,y,50)||dorpAfst(x,y)<1.5||bijWater(x,y,20)||Math.hypot(x-STEIGER.x,y-STEIGER.strand)<200||Math.hypot(x-BARBAREN.x,y-BARBAREN.y)<240||PLEKKEN.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+90))continue;kand.push({x,y,n:dicht(x,y)});}
  kand.sort((a,b)=>b.n-a.n);
  for(const k of kand){if(holen.length>=(GEVECHT?0:5))break;if(holen.some(h=>Math.hypot(h.x-k.x,h.y-k.y)<180))continue;holen.push(k);}
  // rond het hol een open plekje, zodat de wolven kunnen bewegen

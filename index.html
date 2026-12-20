@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Vikingspel · Testvelden</title>
+<title>Vikingspel</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
 <style>
 /* NES-donker, zelfde look als de testvelden */
@@ -37,6 +37,12 @@ h2{font-family:var(--pix);font-size:12px;margin:0;line-height:1.6}
 .play{margin-top:auto;align-self:flex-start;font-family:var(--pix);font-size:11px;background:var(--btn);border:3px solid var(--line);
   padding:10px 14px}
 .card:hover .play,.card:focus-visible .play{background:var(--gold);color:#000;border-color:var(--gold-d)}
+#spel{margin-bottom:30px}
+#spel .card{flex-direction:row;border-color:var(--gold)}
+#spel .thumb{flex:0 0 46%;border-bottom:0;border-right:4px solid #000;display:flex;align-items:center}
+#spel h2{font-size:16px}
+.kop{font-family:var(--pix);font-size:11px;color:var(--dim);margin:0 0 14px}
+@media (max-width:640px){#spel .card{flex-direction:column}#spel .thumb{border-right:0;border-bottom:4px solid #000}}
 footer{margin-top:32px;text-align:center;color:var(--dim);font-size:13px}
 </style>
 </head>
@@ -44,8 +50,10 @@ footer{margin-top:32px;text-align:center;color:var(--dim);font-size:13px}
 <main>
   <header>
     <h1>VIKINGSPEL</h1>
-    <p>Kies een testveld om uit te proberen.</p>
+    <p>Speel het hele spel, of probeer een los testveld.</p>
   </header>
+  <div id="spel"></div>
+  <h3 class="kop">Losse testvelden</h3>
   <div class="grid" id="lijst"></div>
   <footer>Hout · Crew · Health</footer>
 </main>
@@ -61,6 +69,10 @@ footer{margin-top:32px;text-align:center;color:var(--dim);font-size:13px}
     plaatje : welk animatie-plaatje de kaart toont (zie TEKENAARS onderaan)
     kleur   : achtergrondkleur van het plaatje
 */
+const SPEL = { titel:'Speel het spel', link:'testveld/wereld.html', plaatje:'gevecht', kleur:'#00a800', tag:'ALLES IN EEN',
+  tekst:'Alles samen in één spel: hak hout en steen, bouw je dorp, huur crew in en doe opdrachten voor de hoofdman. Versla het barbarendorp naast je dorp, maak ruines vrij, ga grotten in, bouw de drakar en vaar de zee op.',
+  toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie praten, bouwen of hakken · Linkermuis slaan · Rechtermuis schild · M kaart' };
+
 const TESTVELDEN = [
   { titel:'Op zee', link:'testveld/varen.html', plaatje:'schip', kleur:'#0058f8',
     tekst:'Vaar met de drakar, vecht tegen vijandelijke schepen en verzamel goud en hout.',
@@ -68,12 +80,6 @@ const TESTVELDEN = [
   { titel:'Speler in acht richtingen', link:'testveld/index.html', plaatje:'speler1', kleur:'#58d854',
     tekst:'De nieuwe viking loopt ook schuin. Hak bomen om in het veld met de beek.',
     toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken' },
-  { titel:'Gevecht', link:'testveld/wereld.html?gevecht=1', plaatje:'gevecht', kleur:'#a81000', tag:'NIEUW',
-    tekst:'Een klein eiland met naast je dorp een barbarendorp vol krijgers en boogschutters. Test het vechten, de opslag en wat je kwijtraakt als je flauwvalt.',
-    toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie hakken of opslaan' },
-  { titel:'Het eiland', link:'testveld/wereld.html', plaatje:'wereld', kleur:'#00a800',
-    tekst:'Het dorp op een groot eiland, met elke keer andere bossen. Doe opdrachten voor de hoofdman, maak ruines vrij, ga grotten in en val vijandige dorpen aan.',
-    toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie praten, bouwen of hakken' },
   { titel:'Het dorp', link:'testveld/dorp.html', plaatje:'dorp', kleur:'#58d854',
     tekst:'Loop door het vikingdorp. Hak hout voor de hoofdman, huur crew in en koop eten bij de kraam.',
     toetsen:'Pijltjes/WASD lopen · Shift rennen · Spatie praten of hakken' },
@@ -145,7 +151,7 @@ const TEKENAARS = {
 
 const lijst = document.getElementById('lijst');
 const levend = [];
-for(const v of TESTVELDEN){
+for(const v of [SPEL, ...TESTVELDEN]){
   const a = document.createElement('a');
   a.className = 'card'; a.href = v.link;
   a.innerHTML = `
@@ -156,7 +162,7 @@ for(const v of TESTVELDEN){
       <p class="keys">${v.toetsen||''}</p>
       <span class="play">SPEEL ▶</span>
     </div>`;
-  lijst.appendChild(a);
+  (v===SPEL ? document.getElementById('spel') : lijst).appendChild(a);
   const ctx = a.querySelector('canvas').getContext('2d');
   ctx.imageSmoothingEnabled = false;
   levend.push({ctx, kleur:v.kleur||'#58d854', teken:TEKENAARS[v.plaatje]});

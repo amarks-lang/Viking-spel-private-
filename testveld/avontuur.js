@@ -66,8 +66,8 @@ function vlekGrond(p,kleuren,f=0.7,n=900){for(let i=0;i<n;i++){const a=rnd()*6.2
  if(kustAt(x,y)!==LAND)continue;grond2.fillStyle=kleuren[i%kleuren.length];grond2.fillRect(x,y,2+(i%3),1+(i%2));}}
 
 // --- vijandige dorpen: palissade met een poort naar ons dorp, twee hutten, een vaandel en een kist met buit
-// in het testveld gevecht is er één, op een vaste plek naast ons dorp (BARBAREN)
-for(let n=0;n<(GEVECHT?1:2);n++){const p=GEVECHT?{...BARBAREN,r:72}:zoekPlek(72,1.6);if(!p)break;
+// het eerste (het barbarendorp) ligt altijd op een vaste plek rechts van ons dorp (BARBAREN), het tweede ergens ver weg
+for(let n=0;n<(GEVECHT?1:2);n++){const p=n===0?{...BARBAREN,r:72}:zoekPlek(72,1.6);if(!p)break;
  Object.assign(p,{soort:'dorp',naam:'VIJANDIG DORP',leden:[],vrij:false});plekken.push(p);ruimOp(p,0.62);
  // aangestampte aarde
  grond2.fillStyle='#c48848';grond2.beginPath();grond2.ellipse(p.x,p.y,p.r-6,(p.r-6)*0.62,0,0,7);grond2.fill();
@@ -445,18 +445,17 @@ function plekKaart(g,s,ox,oy){const R=Math.round;
   if(p.vrij){g.fillStyle='#f8b800';g.fillRect(x-1,y+3,3,1);}}
  if(leider&&leider.dood===0&&leider.weg<=0){const h=holen[leider.hol],x=R(ox+h.x*s),y=R(oy+h.y*s);g.fillStyle='#fcfcfc';g.fillRect(x-1,y-5,3,1);}}
 
-// ============================================================ TESTVELD GEVECHT (?gevecht)
-// Knoppen om snel te testen: barbaren terug, health vol en onkwetsbaar.
-function onkwetsbaar(){const c=document.getElementById('onkwetsbaar');return GEVECHT&&!!c&&c.checked;}
+// ============================================================ TEST-OPTIES EN OEFENEILAND (?gevecht)
+// Knoppen om snel te testen: barbaren terug, health vol en onkwetsbaar. Die staan in het hele spel.
+function onkwetsbaar(){const c=document.getElementById('onkwetsbaar');return!!c&&c.checked;}
 function barbarenTerug(){for(const p of plekken)if(p.soort==='dorp'){p.vrij=false;
  for(const w of p.leden){Object.assign(w,{x:w.hx,y:w.hy,hp:VIJAND[w.type].hp,st:'rust',t:0,dood:0,weg:0,flash:0,cd:0,moving:false});}}
  for(const k of kisten)if(k.plek.soort==='dorp')k.open=false;schoten.length=0;zweef('DE BARBAREN ZIJN TERUG!','#f83800');}
-if(GEVECHT){document.title='Viking Testveld · Gevecht';
- const h=document.querySelector('h1');if(h)h.textContent='VIKING GEVECHT';
- for(const e of document.querySelectorAll('.gevecht'))e.hidden=false;
+document.getElementById('barbaren').addEventListener('click',e=>{e.preventDefault();barbarenTerug();});
+document.getElementById('heel').addEventListener('click',e=>{e.preventDefault();stand.health=100;zweef('HEALTH VOL','#f87858');});
+if(GEVECHT){document.title='Vikingspel · Oefeneiland';
+ const h=document.querySelector('h1');if(h)h.textContent='VIKING OEFENEILAND';
  const help=document.querySelector('p.help');
  if(help)help.innerHTML='Een klein eiland om te vechten. Rechts van ons dorp ligt een <b>barbarendorp</b> met 2 krijgers en 2 boogschutters. Hak met <kbd>SPATIE</kbd>: een krijger kan 6 klappen hebben, een boogschutter 3. Een klap onderbreekt hun aanval. In ons dorp ben je veilig. Versla ze allemaal, dan gaat de kist met 80 goud open. De <b>opslag</b> en de <b>kraam</b> staan er al: leg je spullen in de opslag (ACTIE voor de deur), want als je <b>flauwvalt</b> ben je alles kwijt wat je bij je hebt. Bij de kraam koop je eten voor health. BARBAREN TERUG zet het dorp opnieuw neer. <span id="zaadje"></span>';
  document.getElementById('zaadje').textContent='(eiland nummer '+ZAAD+')';
- document.getElementById('barbaren').addEventListener('click',e=>{e.preventDefault();barbarenTerug();});
- document.getElementById('heel').addEventListener('click',e=>{e.preventDefault();stand.health=100;zweef('HEALTH VOL','#f87858');});
  bericht={naam:'Hoofdman',tekst:'De barbaren rechts van ons dorp plunderen onze boten. Laat ze zien wie hier de baas is! Leg eerst je spullen in de opslag: wie flauwvalt, verliest alles wat hij bij zich heeft.',t:9,x:player.x,y:player.y};}
