@@ -217,10 +217,10 @@ const npcs=[
  {naam:'Speervechter',rij:1,x:236,y:110,bij:'langhuis',praat:huur,prijs:15},
  {naam:'Schildmuur',rij:3,x:252,y:118,bij:'langhuis',praat:huur,prijs:20},
  {naam:'Schildmaagd',rij:4,x:222,y:200,bij:'kraam',praat:kraam},
- {naam:'Berserker',rij:2,x:296,y:226,bij:'smidse',praat:()=>'Ik smeed speren voor de drakar. En pas op in het bos: de wolven zijn brutaal deze winter.'},
- {naam:'Runenmeester',rij:5,x:96,y:132,bij:'hut1',praat:()=>['De runen zeggen: hak hout, verdien goud, eet goed.','Wolven jagen in roedels. Ren naar het dorp, daar komen ze niet.','Rotsblokken geven steen. Een goede bijl kan alles aan.',
+ {naam:'Berserker',rij:2,x:296,y:226,bij:'smidse',praat:huur,prijs:30,tip:()=>'Pas op in het bos: de wolven zijn brutaal deze winter.'},
+ {naam:'Runenmeester',rij:5,x:358,y:140,bij:'hut2',praat:huur,prijs:25,tip:()=>['De runen zeggen: hak hout, verdien goud, eet goed.','Wolven jagen in roedels. Ren naar het dorp, daar komen ze niet.','Rotsblokken geven steen. Een goede bijl kan alles aan.',
   'Pas op voor de nacht: dan dwalen de bosgeesten rond. Ze verdwijnen en duiken opeens naast je op.','Een everzwijn stormt recht op je af. Stap opzij, dan knalt hij tegen een boom!','Rovers stelen je hout en steen. Versla ze voor ze wegrennen, dan krijg je alles terug.',
-  'In de grotten wonen spinnen. Hun web plakt: dan loop je heel langzaam.','Zwijnenvlees maakt je sterk. Raap het op en je health gaat omhoog.'][Math.random()*8|0]},
+  'In de grotten wonen spinnen. Hun web plakt: dan loop je heel langzaam.','Zwijnenvlees maakt je sterk. Raap het op en je health gaat omhoog.','In het dorp kom je weer op krachten: daar groeit je health langzaam terug.','De smid maakt je bijl scherper en je schild sterker, als je goud en steen brengt.'][Math.random()*10|0]},
 ].map(n=>({...n,x:n.x+DX,y:n.y+DY}));
 const npcHier=n=>!n.weg&&gebouw(n.bij).klaar;
 const npcVoet=n=>({x:n.x-5,y:n.y-3,w:10,h:4});
@@ -253,14 +253,36 @@ let bericht=null;   // {naam, tekst, t, x, y}
 
 // de hoofdman geeft opdrachten (wolvenhuiden, ruïne vrijmaken, ...): zie OPDRACHTEN in testveld/avontuur.js
 function hoofdman(){return opdrachtHoofdman();}
-function huur(n){
- if(stand.crew>=maxCrew())return `Ik wil wel mee, maar waar moet ik slapen? Bouw eerst een hut, dan is er plek voor crew.`;
+function huur(n){const tip=n.tip?n.tip()+' ':'';
+ if(stand.crew>=maxCrew())return tip+`Ik wil wel mee, maar waar moet ik slapen? Bouw eerst een hut, dan is er plek voor crew.`;
  if(heb('goud')>=n.prijs){neem('goud',n.prijs);stand.crew++;n.weg=true;zweef('+1 crew','#3cbcfc');return `Ik vaar met je mee! (-${n.prijs} goud)`;}
- return `Huur mij in voor ${n.prijs} goud. Dan vaar ik met je mee.`;}
+ return tip+`Huur mij in voor ${n.prijs} goud. Dan vaar ik met je mee.`;}
 function kraam(){
  if(stand.health>=100)return 'Je zit vol! Kom terug als je honger hebt.';
  if(heb('goud')>=5){neem('goud',5);stand.health=Math.min(100,stand.health+25);zweef('+25 health','#f87858');return 'Hier, verse vis en brood. Eet smakelijk! (-5 goud)';}
  return 'Eten kost 5 goud. Doe een opdracht voor de hoofdman, of zoek buit in ruines en grotten.';}
+// ============================================================ DE SMIDSE: UPGRADES
+// Bij de deur van de smidse koop je upgrades voor goud, hout, steen en huiden. ACTIE = aanbod zien, nog eens ACTIE = kopen
+// (of het volgende aanbod als je te weinig hebt). Pas ze hier aan.
+const SMID=[
+ {id:'bijl',  naam:'Scherpe bijl',   kosten:{goud:60,steen:6},         tekst:'Je bijl doet 2 schade per slag aan vijanden, en een boom valt na 3 hakken.'},
+ {id:'schild',naam:'IJzeren schild', kosten:{goud:50,hout:8,steen:6},  tekst:'Je schild houdt een bredere hoek tegen en je loopt er sneller mee.'},
+ {id:'mantel',naam:'Bontmantel',     kosten:{goud:40,huid:3,vacht:1},  tekst:'Je krijgt een kwart minder schade op land.'},
+ {id:'speren',naam:'Meer speren',    kosten:{goud:70,hout:12},         tekst:'Op zee gooi je 5 speren in plaats van 3, en elke speer doet 7 schade.'},
+ {id:'romp',  naam:'IJzerbeslag',    kosten:{goud:80,hout:20,steen:8}, tekst:'De romp van je drakar krijgt een derde minder schade.'}];
+const smid={};let smidKeus=0;
+const bijlSchade=()=>smid.bijl?2:1;
+const smidKost=k=>Object.entries(k).map(([m,n])=>n+' '+(m==='huid'?(n>1?'wolvenhuiden':'wolvenhuid'):m==='vacht'?(n>1?'berenvachten':'berenvacht'):m)).join(', ');
+function bijSmidse(){const g=gebouw('smidse');return g.klaar&&Math.hypot(g.x-player.x,(g.y+2-player.y)*1.4)<18;}
+function smidActie(){const open=SMID.filter(u=>!smid[u.id]);
+ if(!open.length)return{naam:'Smidse',tekst:'Ik heb alles voor je gesmeed wat ik kan. Breng me later loot uit verre landen!'};
+ const toont=bericht&&bericht.smid&&open.includes(bericht.smid)?bericht.smid:null;
+ const mist=u=>Object.entries(u.kosten).filter(([m,n])=>heb(m)<n);
+ if(toont&&!mist(toont).length){for(const[m,n]of Object.entries(toont.kosten))neem(m,n);smid[toont.id]=true;shake=0.15;zweef(toont.naam.toUpperCase()+'!','#f8b800');
+  for(let i=0;i<14;i++)parts.push({x:player.x+(Math.random()*20-10),y:player.y-14,vx:(Math.random()*2-1)*50,vy:-30-Math.random()*40,life:0.5,c:i%2?'#f8b800':'#fcfcfc'});
+  return{naam:'Smidse',tekst:`Klaar: ${toont.naam}! ${toont.tekst}`};}
+ const i=toont?(open.indexOf(toont)+1)%open.length:smidKeus%open.length;smidKeus=i+1;const u=open[i],m=mist(u);
+ return{naam:'Smidse',smid:u,tekst:`${u.naam}: ${u.tekst} Kost ${smidKost(u.kosten)}.`+(m.length?` Je mist nog ${smidKost(Object.fromEntries(m.map(([k,n])=>[k,n-heb(k)])))}. ACTIE: iets anders.`:' Druk nog eens op ACTIE om te kopen.')};}
 function zweef(t,c,x=player.x,y=player.y-26){floats.push({x,y,t:1.2,tekst:t,c});}
 function bouwen(g){const v={g,kosten:g.kosten};
  const gratis=document.getElementById('gratis').checked,k=v.kosten||{};
@@ -320,7 +342,7 @@ function updateWolf(w,dt){const V=VIJAND[w.type],p=player;
   case 'terug':
    if(kanJagen&&dp<V.zicht*0.7){w.st='jacht';break;}
    wolfStap(w,h.x-w.x,h.y-w.y,40,dt);if(Math.hypot(h.x-w.x,h.y-w.y)<14||w.t<-12){w.st='rust';w.t=0;}break;}}
-function raakWolf(w){if(w.dood>0||w.weg>0)return;w.hp--;w.flash=0.3;shake=0.1;
+function raakWolf(w){if(w.dood>0||w.weg>0)return;w.hp-=bijlSchade();w.flash=0.3;shake=0.1;
  const a=Math.atan2(w.y-player.y,w.x-player.x);for(let i=0;i<8;i++)if(wolfVrij(w,w.x+Math.cos(a)*1.5,w.y+Math.sin(a)*1.5)){w.x+=Math.cos(a)*1.5;w.y+=Math.sin(a)*1.5;}
  for(let i=0;i<6;i++)parts.push({x:w.x+(Math.random()*8-4),y:w.y-8,vx:(Math.random()*2-1)*40,vy:-Math.random()*40,life:0.4,c:i%2?'#bcbcbc':'#7c7c7c'});
  if(w.hp<=0){sterf(w);
@@ -328,12 +350,12 @@ function raakWolf(w){if(w.dood>0||w.weg>0)return;w.hp--;w.flash=0.3;shake=0.1;
  } else {w.st='afstand';w.t=0.45;}}
 // het schild houdt alles tegen wat van voren komt (binnen zo'n 70 graden van de kant waar je schild naar wijst)
 function schildBlokt(bx,by){const p=player;if(!p.schild)return false;const[ux,uy]=KDIR[p.dir]||[0,1],n=Math.hypot(ux,uy),
- vx=bx-p.x,vy=by-p.y,m=Math.hypot(vx,vy)||1;return (ux*vx+uy*vy)/(n*m)>0.33;}
+ vx=bx-p.x,vy=by-p.y,m=Math.hypot(vx,vy)||1;return (ux*vx+uy*vy)/(n*m)>(smid.schild?0:0.33);}   // ijzeren schild: zo'n 90 graden
 function blok(bx,by){const p=player;p.hurt=0.25;zweef('BLOK!','#fcfcfc');shake=0.08;
  const[ux,uy]=KDIR[p.dir]||[0,1],n=Math.hypot(ux,uy);
  for(let i=0;i<6;i++)parts.push({x:p.x+ux/n*8,y:p.y-8+uy/n*5,vx:(Math.random()*2-1)*50,vy:-Math.random()*50,life:0.3,c:i%2?'#f8b800':'#fcfcfc'});
  const a=Math.atan2(p.y-by,p.x-bx);for(let i=0;i<4;i++){const nx=p.x+Math.cos(a)*1,ny=p.y+Math.sin(a)*1;if(!blocked(nx,ny)){p.x=nx;p.y=ny;}}}
-function raakSpeler(dmg,bron){const p=player;if(schildBlokt(bron.x,bron.y)){blok(bron.x,bron.y);return;}if(onkwetsbaar())dmg=0;stand.health=Math.max(0,stand.health-dmg);p.hurt=0.9;shake=0.25;zweef('-'+dmg,'#f83800');
+function raakSpeler(dmg,bron){const p=player;if(schildBlokt(bron.x,bron.y)){blok(bron.x,bron.y);return;}if(onkwetsbaar())dmg=0;else if(smid.mantel)dmg=Math.max(1,Math.round(dmg*0.75));stand.health=Math.max(0,stand.health-dmg);p.hurt=0.9;shake=0.25;zweef('-'+dmg,'#f83800');
  const a=Math.atan2(p.y-bron.y,p.x-bron.x);for(let i=0;i<10;i++){const nx=p.x+Math.cos(a)*1.4,ny=p.y+Math.sin(a)*1.4;if(!blocked(nx,ny)){p.x=nx;p.y=ny;}}}
 
 // ============================================================ INVOER (zelfde als het testveld lopen)
@@ -446,7 +468,7 @@ function hak(){const p=player,d=doelInRichting(p.hakDir);if(!d)return;const o=d.
   parts.push({x:o.x-(o.x-p.x)*0.3,y:o.y-8,vx:0,vy:-10,life:0.15,c:'#f8b800'});   // vonk
   if(o.hp===2||o.hp===0)for(let i=0;i<(o.hp?1:2);i++)logs.push({steen:o.soort,x:o.x+(Math.random()*16-8),y:o.y+4+Math.random()*5,z:6,vz:35,bob:0});
   if(o.hp<=0)o.leeg=40;return;}
- o.hp--;o.shake=0.2;
+ o.hp-=smid.bijl&&o.hp===4?2:1;o.shake=0.2;   // scherpe bijl: de eerste hak telt dubbel
  for(let i=0;i<4;i++)parts.push({x:o.x+(Math.random()*6-3),y:o.y-4-Math.random()*8,vx:(Math.random()*2-1)*40,vy:-Math.random()*50,life:0.5,c:'#fce0a8'});
  const nLeaves=o.hp>=1?[0,14,12,10][4-o.hp]||10:4;
  for(let i=0;i<nLeaves;i++)leaves.push({x:o.x+(Math.random()*26-13),y:o.y-36+Math.random()*20,gy:o.y-2+Math.random()*10,vx:(Math.random()*2-1)*6,vy:6+Math.random()*8,ph:Math.random()*6,life:4+Math.random()*2,c:LEAF[KINDS[o.k]][Math.random()*LEAF[KINDS[o.k]].length|0]});
@@ -552,7 +574,8 @@ function maakZeeNu(){
  const rocks=[[.3,.2],[.32,.22],[.7,.12],[.95,.45],[.06,.4],[.4,.8],[.78,.86],[.2,.64],[.72,.62],[.38,.34],[.9,.92],[.05,.95],[.62,.3]]
   .map(([a,b])=>R(a,b)).filter(([x,y])=>!(x>thuis.x-20&&x<thuis.x+thuis.w+20&&y>thuis.y-20&&y<thuis.y+thuis.h+40));
  return maakZee({ctx,img:{romp:img.romp,zeil:img.zeil,mini:img.mini,row:img.zrow,enemy:img.zvijand,island:img.zeiland,rock:img.zrots,barrel:img.zton,trees:img.tree,logs:img.log},
-  ww:ZW,wh:ZH,islands:eil,rocks,res:stand,crew:[],thuis,vijanden:GEVECHT?2:3,hb});}
+  ww:ZW,wh:ZH,islands:eil,rocks,res:stand,crew:[],thuis,vijanden:GEVECHT?2:3,jagers:2,hb,
+  pantser:()=>smid.romp?0.67:1,speren:()=>smid.speren?{n:5,dmg:7}:{n:3,dmg:6}});}
 function knoppen(){$('bc').textContent=aanZee?'GOOI':'ACTIE';$('bs').textContent=aanZee?'REPAREER':'SCHILD';$('brun').hidden=aanZee;
  document.querySelector('h1').textContent=aanZee?'VIKING OP ZEE':'VIKING DORP EN BOS';}
 function uitvaren(){const gratis=$('gratis').checked;
@@ -586,16 +609,19 @@ function update(dt){
  if(p.flauw>0){p.flauw-=dt;if(p.flauw<=0){p.flauw=0;scene=null;schoten.length=0;p.x=START.x;p.y=START.y;p.dir='down';stand.health=50;
    bericht={naam:'Runenmeester',tekst:'Je bent flauwgevallen en we hebben je naar het dorp gedragen.'+(p.kwijt?` Alles wat je bij je had ben je kwijt: ${p.kwijt}.`:'')+
     (gebouw('opslag').klaar?' Leg je spullen in de opslag, dan zijn ze veilig.':' Bouw een opslag, dan kun je je spullen veilig in het dorp bewaren.'),t:8,x:p.x,y:p.y};}}
+ // in het dorp kom je langzaam weer op krachten: elke 1,5 s +1 health
+ if(p.flauw===0&&!scene&&veilig(p.x,p.y)&&stand.health<100){p.rust=(p.rust||0)+dt;if(p.rust>=1.5){p.rust=0;stand.health++;}}else p.rust=0;
  const actie=actieDruk&&p.flauw===0;actieDruk=false;
  if(actie&&p.chop===0){const n=nearestNpc(),v=bijBord();
   if(n){bericht={naam:n.naam,tekst:n.praat(n),t:5,x:n.x,y:n.y};if(n.x!==p.x)p.face=n.x>p.x?1:-1;}
   else if(v){bericht={...bouwen(v),t:5,x:p.x,y:p.y};}
   else if(bijKist()){bericht={...openKist(bijKist()),t:5,x:p.x,y:p.y};}
+  else if(bijSmidse()){bericht={...smidActie(),t:8,x:p.x,y:p.y};}
   else if(bijOpslag()){bericht={...opslaan(),t:6,x:p.x,y:p.y};}
   else if(bijWerf()){bericht={naam:'Scheepswerf',...werfActie(),t:5,x:p.x,y:p.y};}
   else if(bijDrakar()){boot.druk=0;}
   else begin_hak();}
- else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()&&!bijWerf()&&!bijKist()&&!bijOpslag())begin_hak();
+ else if(keys.chop&&p.chop===0&&p.flauw===0&&!nearestNpc()&&!bijBord()&&!bijDrakar()&&!bijWerf()&&!bijKist()&&!bijOpslag()&&!bijSmidse())begin_hak();
  // muis: linkerknop slaat naar de muis toe
  const sla=(slaDruk||keys.slaan)&&p.flauw===0&&!kaart.open;slaDruk=false;
  if(sla&&p.chop===0)begin_hak(muisRichting());
@@ -608,7 +634,7 @@ function update(dt){
  p.moving=!!(dx||dy);
  if(p.moving){const n=Math.hypot(dx,dy);dx/=n;dy/=n;
   if(!(p.schild&&keys.muisSchild)){if(dx)p.face=Math.sign(dx);p.dir=(dy?(dy>0?'down':'up'):'')+(dx?(dx>0?'right':'left'):'');}
-  const sp=SPEED*(p.schild?0.5:keys.run||runToggle?SPRINT:1)*(p.inWater?0.55:1)*(p.web>0?0.45:1);p.run=sp>SPEED;const nx=p.x+dx*sp*dt,ny=p.y+dy*sp*dt;
+  const sp=SPEED*(p.schild?(smid.schild?0.75:0.5):keys.run||runToggle?SPRINT:1)*(p.inWater?0.55:1)*(p.web>0?0.45:1);p.run=sp>SPEED;const nx=p.x+dx*sp*dt,ny=p.y+dy*sp*dt;
   const ox=p.x,oy=p.y;
   if(!blocked(nx,p.y))p.x=nx;if(!blocked(p.x,ny))p.y=ny;p.t+=dt*(p.run?1.6:1);
   stepDist+=Math.hypot(p.x-ox,p.y-oy);
@@ -800,6 +826,9 @@ function hint(){if(bericht)return;const n=nearestNpc();if(n){wolkje(n.x,n.y-28);
  if(bijOpslag()){const g=gebouw('opslag'),t=DRAAG.some(m=>stand[m]>0)?'ACTIE: SPULLEN OPSLAAN':'OPSLAG: '+(lijstTekst(opslag)||'LEEG').toUpperCase();
   ctx.font=KLEIN;ctx.textAlign='center';const w=ctx.measureText(t).width+6;ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(Math.round(g.x-w/2),g.y-66,w,10);
   ctx.fillStyle='#fcfcfc';ctx.textBaseline='top';ctx.fillText(t,g.x,g.y-64);ctx.textAlign='left';return;}
+ if(bijSmidse()){const g=gebouw('smidse'),n=SMID.filter(u=>!smid[u.id]).length,t=n?'ACTIE: SMIDSE ('+n+' UPGRADES)':'SMIDSE: ALLES GEKOCHT';
+  ctx.font=KLEIN;ctx.textAlign='center';const w=ctx.measureText(t).width+6;ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(Math.round(g.x-w/2),g.y-60,w,10);
+  ctx.fillStyle='#fcfcfc';ctx.textBaseline='top';ctx.fillText(t,g.x,g.y-58);ctx.textAlign='left';return;}
  const bh=bootHint();if(bh){ctx.font=KLEIN;ctx.textAlign='center';const w=ctx.measureText(bh.t).width+6;
   ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(Math.round(bh.x-w/2),bh.y,w,10);ctx.fillStyle='#fcfcfc';ctx.textBaseline='top';ctx.fillText(bh.t,bh.x,bh.y+2);ctx.textAlign='left';return;}
  const v=bijBord();if(v){const b=bordPos(v);ctx.font=KLEIN;ctx.textAlign='center';const t=(BOUW[v.s].naam+': '+kostTekst(v.kosten)+(v.crew?' +'+v.crew+' CREW':'')).toUpperCase();

@@ -190,6 +190,8 @@ Alle testvelden samen in één spel (Aron wilde één spel): het dorp, het bos m
 - **De stad opbouwen**: er is **geen vaste volgorde**; de speler kiest zelf wat hij bouwt (Aron wilde dat zo). De lijst `BOUWLIJST` bovenin het script geeft per gebouw de prijs (hout, steen) en hoeveel crew er extra kan slapen.
   - Bij elk gebouw dat nog niet staat, staan paaltjes en een bouwbord met naam, prijs en "+2 CREW". Bij het bord druk je op actie; heb je genoeg, dan wordt het gebouw in 1,5 s opgetrokken.
   - **Crew**: je begint met 0 crew en 0 plekken. Elke hut geeft +2 plekken (max nu 4). Zonder vrije plek wil niemand mee. In de HUD is de crew een rij vakjes, één per plek.
+  - Inhuren (`huur()`): speervechter (15 goud) en schildmuur (20) bij het langhuis, berserker (30) bij de smidse en runenmeester (25) bij de tweede hut. Zo heeft elke plek iemand. De runenmeester en berserker geven ook nog tips (`tip`).
+  - **Smidse** (`SMID`, `smidActie()`): bij de deur van de smidse koop je upgrades. ACTIE toont een aanbod, nog eens ACTIE koopt het (of toont het volgende als je te weinig hebt). Scherpe bijl (60 goud, 6 steen: 2 schade per slag, boom valt na 3 hakken), IJzeren schild (50 goud, 8 hout, 6 steen: blokt zo'n 90° en je loopt er ×0,75 mee), Bontmantel (40 goud, 3 wolvenhuiden, 1 berenvacht: een kwart minder schade op land), Meer speren (70 goud, 12 hout: 5 speren van 7 schade op zee) en IJzerbeslag (80 goud, 20 hout, 8 steen: een derde minder schade aan de romp). Dit is een begin van het dorp als skilltree.
   - Dorpelingen horen bij een gebouw (`bij`) en verschijnen pas als dat gebouw er staat.
   - De optie "Gratis bouwen" is om snel te testen.
 - **Bomen komen niet terug**: een omgehakte boom blijft een stronk (Aron wilde dat zo). Rotsblokken komen wel terug.
@@ -205,13 +207,14 @@ Alle testvelden samen in één spel (Aron wilde één spel): het dorp, het bos m
   - **Grotten** (2, liefst in rotsige stukken): een ingang in een rotsheuvel. Loop je de opening in, dan sta je in de grot: een eigen kaartje (360×270) met gangen en zalen, donker met een fakkellicht om de speler. Naar beneden lopen = weer buiten. De trollengrot heeft de trol en 2 spinnen, de spinnengrot 5 spinnen en veel webben (web = langzamer lopen). In de verste zaal staat een kist.
   - Kisten gaan pas open (ACTIE) als de plek vrij is. Vijanden in dorpen, ruïnes en grotten komen niet terug.
   - **Vijanden**, waarden per type in `VIJAND` (hp = aantal bijlslagen). Gedrag: `vechter` (loopt op je af en slaat), `stormer` (stormt recht op je af en botst tegen bomen), `schutter` (houdt afstand en schiet), `vlieger` (zwermt en duikt), `geest` (teleporteert) en zonder gedrag de roedel van de wolf.
+    - Een vijand die op een plek verschijnt waar hij niet weg kan (grafheuvel, rots), schuift `nieuweVijand()` naar een vrije plek vlakbij. Beren staan niet bij de werf, de steiger of het pad.
     - Wolf: laat een **wolvenhuid** vallen. Wolvenleider (10 hp, zilverwit) in het hol het verst van het dorp: 2 huiden en 25 goud.
     - Everzwijn (4 hp, stormt, vlees = +20 health), beer (9 hp, berenvacht en vlees), rover (steelt hout en steen en rent weg; versla hem en je krijgt alles terug), raven (zwermen van 4 in de wei), bosgeest/vaettr (alleen 's nachts, verdwijnt en duikt naast je op).
     - Draugr in ruïnes, rivaal en boogschutter (pijlen) in vijandige dorpen, trol (20 hp, gooit stenen, slaat dichtbij) en reuzenspin (schiet web) in grotten.
   - **Dag en nacht**: een dag duurt 210 s (`DAG`), met schemer en een nacht van 40 s waarin het beeld donkerblauw wordt. Rechtsboven een zon of maan.
   - **Opdrachten** van de hoofdman (`OPDRACHTEN`), één tegelijk, het doel ligt vast zodra je hem krijgt: 3 wolvenhuiden (40 goud), ruïne vrijmaken (60), 2 berenvachten (70), vijandig dorp (100), trol (120), wolvenleider (150). Daarna kun je huiden blijven brengen (3 voor 30). De oude klus "5 hout voor 20 goud" is weg. De huidige opdracht staat onder de HUD.
   - Op de kaart (M) en de minikaart: dorpen als rood vaandel, ruïnes als zuilen, grotten als grijze heuvel; vrij = goud streepje.
-- **Health zakt niet vanzelf** (Aron wilde dat niet), alleen door treffers. Eten bij de kraam (+25) en zwijnenvlees (+20) maken je beter.
+- **Health zakt niet vanzelf** (Aron wilde dat niet), alleen door treffers. Eten bij de kraam (+25) en zwijnenvlees (+20) maken je beter. In het dorp (`veilig()`) komt health langzaam terug: +1 per 1,5 s.
 - Health 0 betekent flauwvallen: je wordt wakker bij het langhuis met 50 health en je bent **alles kwijt wat je bij je draagt** (hout, steen, goud, huiden, vachten; `verliesAlles()`). De crew blijft.
 - **Opslag**: staat de opslag, dan leg je met ACTIE voor de deur alles wat je draagt erin (`opslag`, `opslaan()`). Dat is veilig in het dorp. Bouwen, de drakar bouwen en repareren, crew inhuren, eten kopen en opdrachten betalen gaat eerst met wat je draagt en dan uit de opslag (`heb()` en `neem()`).
 - **Slaan en schild met de muis** (Aron wilde dat zo): de **linkermuisknop** slaat met de bijl naar de muis toe, in een van de acht richtingen (vasthouden blijft slaan). De **rechtermuisknop** houdt het schild omhoog, ook naar de muis gericht. Zonder muis: SPATIE/ACTIE hakt (eerst in je kijkrichting, anders naar het dichtstbijzijnde doel) en `Q` of de knop SCHILD is het schild.
@@ -252,14 +255,15 @@ Dezelfde code als het spel, maar met `?gevecht` in de URL (`GEVECHT`). Staat nie
 
 ### Crew aan boord
 - Je begint met 4 crew (speervechter, schildmuur, schildmaagd, berserker), die zichtbaar op de roeibanken zitten en meeroeien. Plaats voor 8.
-- Elke pijl die het schip raakt heeft 15% kans dat een crewlid sneuvelt ("GESNEUVELD").
+- Elke pijl die het schip raakt heeft 10% kans dat een crewlid sneuvelt ("GESNEUVELD").
 - Aangemeerd huur je nieuwe crew in met **C** of de knop CREW, voor 10 goud.
 - Hoe lager de romp, hoe kapotter de drakar eruitziet (zie de drakar-assets).
 
 ### Vechten
-- **Vijanden** zijn snekkja's met een donkere romp en een rood zeil. Er zijn er steeds 2, en een gezonken vijand komt na 15 s ergens anders terug.
+- **Vijanden** zijn snekkja's met een donkere romp en een rood zeil. Er zijn er steeds 2 (in de eilandwereld 3), en een gezonken vijand komt na 15 s ergens anders terug. Hooguit 2 jagen er tegelijk op je (`jagers`), de rest patrouilleert.
+  - Alles wat later gebeurt (tweede pijl, volgende speer, nieuwe vijand, nieuwe ton) loopt op speltijd via `straks()`, niet met `setTimeout`, zodat het stilstaat met de kaart open.
   - Ze patrouilleren, en binnen 130 px komen ze op je af. Ze cirkelen om je heen op zo'n 45 px.
-  - Binnen 95 px schieten ze 2 pijlen tegelijk, die elk 5 schade doen.
+  - Binnen 95 px schieten ze 2 pijlen tegelijk, die elk 4 schade doen.
   - Ze ontwijken land en rotsen.
 - **Speren gooien** doe je met Spatie/F of de knop GOOI. Je gooit 3 speren, die elk 6 schade doen, met 1 s cooldown.
   - De speren richten zelf op de dichtstbijzijnde vijand binnen 95 px en houden rekening met hoe die beweegt.

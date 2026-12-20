@@ -60,6 +60,9 @@ function zetStuk(s,x,y,ob,g=-1){const st={s,x:Math.round(x),y:Math.round(y),g};s
  if(ob){const o={x:st.x-ob[0]/2,y:st.y-ob[1]+1,w:ob[0],h:ob[1]};if(g<0)obstakels.push(o);else grotten[g].obst.push(o);}return st;}
 function nieuweVijand(type,x,y,o={}){const V=VIJAND[type];
  const w={type,x,y,hx:x,hy:y,hp:V.hp,st:'rust',t:rnd()*2,face:rnd()<0.5?1:-1,anim:0,cd:0,flash:0,dood:0,weg:0,doel:null,moving:false,z:0,a:rnd()*6.28,zij:1,alpha:1,grot:-1,plek:null,...o};
+ // staat hij op een plek waar hij niet weg kan (in een grafheuvel, rots of boom)? Zoek dan vlakbij een vrije plek.
+ if(V.gedrag!=='vlieger'&&!vrij(w,w.x,w.y))zoek:for(let r=3;r<=45;r+=3)for(let k=0;k<16;k++){const a=k/16*6.28,nx=x+Math.cos(a)*r,ny=y+Math.sin(a)*r*0.7;
+  if(vrij(w,nx,ny)){w.x=w.hx=nx;w.y=w.hy=ny;break zoek;}}
  vijanden.push(w);if(w.plek)w.plek.leden.push(w);return w;}
 const grond2=grond.getContext('2d');
 function vlekGrond(p,kleuren,f=0.7,n=900){for(let i=0;i<n;i++){const a=rnd()*6.28,d=Math.sqrt(rnd())*p.r;const x=Math.round(p.x+Math.cos(a)*d),y=Math.round(p.y+Math.sin(a)*d*f);
@@ -91,7 +94,7 @@ for(let n=0;n<(GEVECHT?0:2);n++){const p=zoekPlek(52,1.5,bosRijk);if(!p)break;
  for(let i=0;i<7;i++){const a=i/7*6.28+rnd()*0.4,d=p.r*(0.72+rnd()*0.2),s=vormen[i];
   zetStuk(s,p.x+Math.cos(a)*d,p.y+Math.sin(a)*d*0.7,s==='muur'?[30,5]:[12,4]);}
  kisten.push({x:p.x+20,y:p.y+4,g:-1,plek:p,open:false,goud:40});obstakels.push({x:p.x+14,y:p.y+1,w:12,h:4});
- for(let i=0;i<3;i++){const a=i*2.1+0.5;nieuweVijand('draugr',p.x+Math.cos(a)*26,p.y+10+Math.sin(a)*12,{plek:p});}}
+ for(let i=0;i<3;i++){const a=[0.5,2.6,1.6][i];nieuweVijand('draugr',p.x+Math.cos(a)*26,p.y+10+Math.sin(a)*12,{plek:p});}}
 
 // --- grotten: een ingang in een rotsheuvel; binnen een eigen kaartje met gangen en zalen
 const rotsRijk=(x,y)=>fbm(x/80+90,y/80,ZAAD+5)>0.5;
@@ -149,7 +152,8 @@ function zoekVrij(test,minDorp=1.3){for(let i=0;i<3000;i++){const x=40+rnd()*(WW
 const loof=(x,y)=>fbm(x/170+40,y/170,ZAAD+3)<0.5&&dicht(x,y)>BOSDREMPEL-0.05;
 if(!GEVECHT){   // geen losse vijanden in het testveld gevecht
 for(let i=0;i<4;i++){const q=zoekVrij(loof)||zoekVrij(bosRijk);if(q)nieuweVijand('zwijn',q.x,q.y);}
-for(let i=0;i<2;i++){const q=zoekVrij((x,y)=>dicht(x,y)>BOSDREMPEL+0.08,1.8)||zoekVrij(bosRijk,1.6);if(q)nieuweVijand('beer',q.x,q.y);}
+for(let i=0;i<2;i++){const nietBijBoot=(x,y)=>Math.hypot(x-WERF.x,y-WERF.y)>150&&Math.hypot(x-STEIGER.x,y-STEIGER.strand)>150&&!opPad(x,y,24);   // beren niet op de werf of het pad naar het strand
+ const q=zoekVrij((x,y)=>dicht(x,y)>BOSDREMPEL+0.08&&nietBijBoot(x,y),1.8)||zoekVrij((x,y)=>bosRijk(x,y)&&nietBijBoot(x,y),1.6);if(q)nieuweVijand('beer',q.x,q.y);}
 for(let i=0;i<3;i++){const q=zoekVrij((x,y)=>Math.abs(dicht(x,y)-BOSDREMPEL)<0.06,1.15);if(q)nieuweVijand('rover',q.x,q.y);}
 for(let i=0;i<2;i++){const q=zoekVrij((x,y)=>dicht(x,y)<BOSDREMPEL-0.1,1.3);if(q)for(let k=0;k<4;k++)nieuweVijand('raaf',q.x+k*6,q.y+(k%2)*5,{a:k*1.57});}
 for(let i=0;i<3;i++){const q=zoekVrij((x,y)=>dicht(x,y)>BOSDREMPEL+0.1,1.7)||zoekVrij(bosRijk,1.5);if(q)nieuweVijand('vaettr',q.x,q.y,{st:'slaap',alpha:0});}
@@ -306,7 +310,7 @@ function sterf(w){const V=VIJAND[w.type];w.dood=0.001;w.st='dood';zweef(V.naam+'
  w.buitHout=w.buitSteen=w.buitGoud=0;}
 function raakVijand(w){const V=VIJAND[w.type];if(w.dood>0||w.weg>0||!zichtbaar(w))return;
  if(!V.gedrag){raakWolf(w);return;}
- w.hp--;w.flash=0.3;shake=0.1;
+ w.hp-=bijlSchade();w.flash=0.3;shake=0.1;
  const a=Math.atan2(w.y-player.y,w.x-player.x),duw=V.zwaar?0.5:1.5;
  for(let i=0;i<8;i++)if(V.gedrag==='vlieger'||vrij(w,w.x+Math.cos(a)*duw,w.y+Math.sin(a)*duw)){w.x+=Math.cos(a)*duw;w.y+=Math.sin(a)*duw;}
  const kl=w.type==='draugr'?['#94acbc','#5c7088']:w.type==='vaettr'?['#b8f8b8','#58d854']:w.type==='spin'?['#505050','#202020']:['#bcbcbc','#7c7c7c'];
